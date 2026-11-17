@@ -12,6 +12,7 @@ check_args '2' "$#" 'USER DOMAIN'
 need_root
 is_user_valid "$user"
 is_domain_format_valid "$domain"
+[[ $domain != www.* ]] || fail "$E_INVALID" "leave out the www. (it is served as well) :: $domain"
 
 lock web
 owner=$(site_owner "$domain")

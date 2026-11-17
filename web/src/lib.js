@@ -314,6 +314,13 @@ function askPassword(title) {
       resolve(value || null);
     });
     dialog.showModal();
+    // the modal fades in and can't take focus until it is visible
+    const input = dialog.querySelector("input");
+    const focus = (tries) => {
+      input.focus();
+      if (document.activeElement !== input && tries) setTimeout(() => focus(tries - 1), 50);
+    };
+    focus(20);
   });
 }
 
