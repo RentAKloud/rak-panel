@@ -1,93 +1,116 @@
 #!/bin/bash
+# Sets up a Debian 13 server as a SAC Panel host. Safe to run again.
+# Usage: setup.sh FQDN [ADMIN_EMAIL]
 
 fqdn=$1
+admin_email=${2:-}
 
-DIR=$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )
-source $DIR/../lib/helpers.sh
+DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+ROOT=$(cd "$DIR/../.." && pwd)
+source "$DIR/../lib/helpers.sh"
 
-check_args '1' "$#" 'FQDN'
+check_args '1' "$#" 'FQDN [ADMIN_EMAIL]'
+need_root
+is_domain_format_valid "$fqdn" FQDN
+[ -z "$admin_email" ] || is_email_valid "$admin_email"
 
-# Install some required tools
-apt update
-apt upgrade
-apt install curl rsyslog certbot
+set -e
+export DEBIAN_FRONTEND=noninteractive
 
-# Setup APT repo keys
-curl -o /etc/apt/keyrings/mariadb-keyring.pgp 'https://mariadb.org/mariadb_release_signing_key.pgp'
-curl https://nginx.org/keys/nginx_signing.key | gpg --dearmor \
-    | sudo tee /usr/share/keyrings/nginx-archive-keyring.gpg >/dev/null
-curl https://packages.sury.org/php/apt.gpg | sudo apt-key add -
-
-cp $DIR/../templates/sources/mariadb.sources /etc/apt/sources.list.d/
-echo "deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] \
-http://nginx.org/packages/debian `lsb_release -cs` nginx" \
-    | sudo tee /etc/apt/sources.list.d/nginx.list
-echo -e "Package: *\nPin: origin nginx.org\nPin: release o=nginx\nPin-Priority: 900\n" \
-  | sudo tee /etc/apt/preferences.d/99nginx
-echo "deb https://packages.sury.org/php/ $(lsb_release -sc) main" > /etc/apt/sources.list.d/php.list
-
-# Install core packages
-apt update
-apt upgrade
-
+echo "###  Packages  ###"
+apt-get update -q
 debconf-set-selections <<< "postfix postfix/mailname string $fqdn"
 debconf-set-selections <<< "postfix postfix/main_mailer_type string 'Internet Site'"
+apt-get install -y -q --no-install-recommends \
+	curl rsyslog sudo openssl certbot \
+	nginx \
+	postfix dovecot-core dovecot-imapd dovecot-pop3d \
+	php-fpm php-cli php-mbstring php-mysql php-xml php-intl php-curl php-gd php-imagick php-zip \
+	mariadb-server \
+	dbconfig-no-thanks phpmyadmin
 
-apt install --assume-yes \
-  nginx \
-  postfix opendkim opendkim-tools \
-  dovecot-core dovecot-pop3d dovecot-imapd \
-  php8.3-fpm php8.3-mbstring php8.3-mysql php8.3-xml php8.3-intl php8.3-curl php8.3-ldap php8.3-gd php8.3-imagick php8.3-zip \
-  mariadb-server
+php_version=$(php -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')
 
-# Copy config files with proper values
-## Postfix
-cat $DIR/../templates/postfix/main.cf | sed "s/<FQDN>/$fqdn/g" > /etc/postfix/main.cf
+echo "###  Panel configuration  ###"
+mkdir -p /etc/sac-panel/ssl "$SAC_DATA/users" "$SAC_DATA/acme" "$SAC_DATA/cache"
+chmod 700 "$SAC_DATA/users"
+cat > "$SAC_CONF" << CONF
+FQDN=$fqdn
+PHP_VERSION=$php_version
+ADMIN_EMAIL=$admin_email
+CONF
+PHP_VERSION=$php_version
 
-### TODO: Create vmail user
+# Self-signed until a real certificate is put in its place
+if [ ! -s /etc/sac-panel/ssl/panel.crt ]; then
+	openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3650 -subj "/CN=$fqdn" \
+		-addext "subjectAltName=DNS:$fqdn" -keyout /etc/sac-panel/ssl/panel.key -out /etc/sac-panel/ssl/panel.crt 2> /dev/null
+	chmod 600 /etc/sac-panel/ssl/panel.key
+fi
 
-postfix reload
+echo "###  Mail  ###"
+getent group vmail > /dev/null || groupadd -g 5000 vmail
+id vmail > /dev/null 2>&1 || useradd -u 5000 -g vmail -d /home/vmail -m -s /usr/sbin/nologin vmail
+chmod 750 /home/vmail
+touch /etc/postfix/vmailbox /etc/postfix/vmailbox_domains /etc/dovecot/passwd
+chown root:dovecot /etc/dovecot/passwd
+chmod 640 /etc/dovecot/passwd
+postmap /etc/postfix/vmailbox
+sed "s/<FQDN>/$fqdn/g" "$SAC_TEMPLATES/postfix/main.cf" > /etc/postfix/main.cf
+echo "$fqdn" > /etc/mailname
+# Mail clients send through port 587 with a login
+postconf -M submission/inet="submission inet n - y - - smtpd"
+postconf -P submission/inet/syslog_name=postfix/submission submission/inet/smtpd_tls_security_level=encrypt \
+	submission/inet/smtpd_sasl_auth_enable=yes submission/inet/smtpd_relay_restrictions=permit_sasl_authenticated,reject
+cp "$SAC_TEMPLATES/dovecot/dovecot.conf" /etc/dovecot/dovecot.conf
+systemctl restart dovecot postfix
 
-## nginx
-mkdir /etc/nginx/sites-enabled # This is not always created depending on the distro
-cp $DIR/../templates/nginx/nginx.default.conf /etc/nginx/sites-enabled/default
-
-cp $DIR/../templates/nginx/nginx.conf /etc/nginx/
-cp $DIR/../templates/nginx/fastcgi.conf /etc/nginx/
-mkdir /etc/nginx/snippets
-cp $DIR/../templates/nginx/fastcgi-php.conf /etc/nginx/snippets
-
+echo "###  Web  ###"
+mkdir -p /etc/nginx/sites-enabled /etc/nginx/snippets /var/log/nginx/domains
+cp "$SAC_TEMPLATES/nginx/nginx.conf" "$SAC_TEMPLATES/nginx/fastcgi.conf" /etc/nginx/
+cp "$SAC_TEMPLATES/nginx/fastcgi-php.conf" /etc/nginx/snippets/
+cp "$SAC_TEMPLATES/nginx/nginx.default.conf" /etc/nginx/sites-enabled/default
+sed "s/<FQDN>/$fqdn/g; s/<PHP_VERSION>/$php_version/g" "$SAC_TEMPLATES/nginx/panel.conf" > /etc/nginx/conf.d/sac-panel.conf
+nginx -t -q
+systemctl enable -q nginx "php$php_version-fpm" mariadb
 systemctl restart nginx
 
-## Dovecot
-cp $DIR/../templates/dovecot/dovecot.conf /etc/dovecot/
-cp $DIR/../templates/dovecot/10-auth.conf /etc/dovecot/conf.d/
-cp $DIR/../templates/dovecot/10-mail.conf /etc/dovecot/conf.d/
-cp $DIR/../templates/dovecot/10-master.conf /etc/dovecot/conf.d/
-cp $DIR/../templates/dovecot/10-ssl.conf /etc/dovecot/conf.d/
-cp $DIR/../templates/dovecot/auth-passwdfile.conf.ext /etc/dovecot/conf.d/
+echo "###  Panel API  ###"
+id sac-panel > /dev/null 2>&1 || useradd -r -d /nonexistent -s /usr/sbin/nologin sac-panel
+# The API runs unprivileged and may only run the core scripts as root
+echo "sac-panel ALL=(root) NOPASSWD: $ROOT/core/bin/" > /etc/sudoers.d/sac-panel
+chmod 440 /etc/sudoers.d/sac-panel
+visudo -c -q
+if [ ! -f /etc/sac-panel/api.toml ]; then
+	cat > /etc/sac-panel/api.toml << CONF
+listen = "127.0.0.1:8084"
+core_bin = "$ROOT/core/bin"
+web_root = "$ROOT/web"
+sudo = true
+secure_cookies = true
+trusted_proxies = ["127.0.0.1"]
+# Keys for the billing platform (Authorization: Bearer <key>)
+api_keys = []
+CONF
+	chown root:sac-panel /etc/sac-panel/api.toml
+	chmod 640 /etc/sac-panel/api.toml
+fi
+sed "s|<ROOT>|$ROOT|g" "$SAC_TEMPLATES/systemd/sac-panel-api.service" > /etc/systemd/system/sac-panel-api.service
+systemctl daemon-reload
+if [ -x "$ROOT/bin/sac-panel-api" ]; then
+	systemctl enable -q sac-panel-api
+	systemctl restart sac-panel-api
+else
+	echo "$ROOT/bin/sac-panel-api is missing; the API was not started"
+fi
 
-systemctl reload dovecot
+# The scripts for root's shell
+echo "export PATH=\$PATH:$ROOT/core/bin" > /etc/profile.d/sac-panel.sh
 
-# Setup RoundCube web mail client
-echo "###  Install RoundCube  ###"
-curl -L -O https://github.com/roundcube/roundcubemail/releases/download/1.6.6/roundcubemail-1.6.6-complete.tar.gz
-mkdir /var/www/roundcube
-tar -xf roundcubemail-1.6.6-complete.tar.gz -C /var/www/roundcube --strip-components=1
-rm roundcubemail-1.6.6-complete.tar.gz
-
-# Setup phpMyAdmin
-PHPMYADMIN_VER=5.2.1
-echo "###  Installing phpMyAdmin  ###"
-curl -O https://files.phpmyadmin.net/phpMyAdmin/$PHPMYADMIN_VER/phpMyAdmin-$PHPMYADMIN_VER-all-languages.zip
-unzip -q phpMyAdmin-$PHPMYADMIN_VER-all-languages.zip -d /var/www/
-mv /var/www/phpMyAdmin-$PHPMYADMIN_VER-all-languages /var/www/phpmyadmin
-rm phpMyAdmin-$PHPMYADMIN_VER-all-languages.zip
-
-# Set proper file permissions/ownerships
-chown -R www-data:www-data /var/www/roundcube
-chown -R www-data:www-data /var/www/phpmyadmin
-
-# Add bin directory to PATH
-echo "export PATH=\$PATH:$DIR/../bin" >> ~/.bashrc
-source ~/.bashrc
+if [ -z "$(ls "$SAC_DATA/users")" ]; then
+	password=$(tr -dc A-Za-z0-9 < /dev/urandom | head -c 20)
+	echo "$password" | "$ROOT/core/bin/add-user" admin - "$admin_email" admin
+	echo
+	echo "Panel: https://$fqdn:8083   user: admin   password: $password"
+fi
+echo "###  Done  ###"

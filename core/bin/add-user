@@ -1,20 +1,50 @@
 #!/bin/bash
-# Usage: add-user username
+# info: add a panel user (system user, home directory, PHP-FPM pool)
+# options: USER PASSWORD [EMAIL] [ROLE]   (PASSWORD "-" reads it from stdin; ROLE user|admin)
 
-username=$1
+user=$1
+email=$3
+role=${4:-user}
 
-DIR=$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )
-source $DIR/../lib/helpers.sh
+DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$DIR/../lib/helpers.sh"
 
-check_args '1' "$#" 'USERNAME'
+check_args '2' "$#" 'USER PASSWORD [EMAIL] [ROLE]'
+need_root
+is_user_format_valid "$user"
+get_password "$2"
+[ -z "$email" ] || is_email_valid "$email"
+[[ $role == user || $role == admin ]] || fail "$E_INVALID" "invalid role :: $role"
 
-useradd -m $username
+if id "$user" > /dev/null 2>&1 || getent group "$user" > /dev/null || [ -e "/home/$user" ] || [ -e "$(user_dir "$user")" ]; then
+	fail "$E_EXISTS" "user $user already exists"
+fi
 
-mkdir /home/$username/{web,conf}
-mkdir /home/$username/conf/web
+lock users
+useradd -m -d "/home/$user" -k /dev/null -s /usr/sbin/nologin -U "$user"
+check_result $? "unable to create system user $user" "$E_INVALID"
+echo "$user:$password" | chpasswd
 
-# Generate PHP-FPM pool for this user
-cp $DIR/../templates/fpm-user-pool.conf /etc/php/8.3/fpm/pool.d/fpm-$username.conf
-sed -i "s/<USER>/$username/g" /etc/php/8.3/fpm/pool.d/fpm-$username.conf
+# nginx (www-data) may enter the home directory, other users may not
+chgrp www-data "/home/$user"
+chmod 750 "/home/$user"
+as_user "$user" mkdir -m 755 "/home/$user/web"
+as_user "$user" mkdir -m 700 "/home/$user/tmp"
 
-systemctl restart php8.3-fpm
+dir=$(user_dir "$user")
+mkdir -p "$dir/web" "$dir/mail"
+cat > "$dir/user.conf" << CONF
+ROLE=$role
+EMAIL=$email
+CREATED=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+CONF
+
+# PHP-FPM pool for this user
+pool=/etc/php/$PHP_VERSION/fpm/pool.d/sac-$user.conf
+sed "s/<USER>/$user/g" "$SAC_TEMPLATES/fpm-user-pool.conf" > "$pool"
+if ! reload_fpm; then
+	rm -f "$pool"
+	rm -rf "$dir"
+	userdel -r "$user" 2> /dev/null
+	fail "$E_RESTART" "unable to reload PHP-FPM"
+fi

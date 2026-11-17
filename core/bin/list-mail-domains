@@ -1,0 +1,19 @@
+#!/bin/bash
+# info: list a user's mail domains
+# options: USER [FORMAT]   (plain|json)
+
+user=$1
+
+DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$DIR/../lib/helpers.sh"
+
+check_args '1' "$#" 'USER [FORMAT]'
+need_root
+is_user_valid "$user"
+
+for conf in "$(user_dir "$user")"/mail/*/domain.conf; do
+	[ -f "$conf" ] || continue
+	domain=$(basename "$(dirname "$conf")")
+	accounts=$(awk -F: -v d="@$domain" 'substr($1, length($1) - length(d) + 1) == d' /etc/dovecot/passwd | wc -l)
+	printf '%s\t%s\t%s\n' "$domain" "$accounts" "$(get_conf "$conf" CREATED)"
+done | print_rows "${2:-plain}" "domain accounts:n created"

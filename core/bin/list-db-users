@@ -1,7 +1,20 @@
 #!/bin/bash
+# info: list a user's database users
+# options: USER [FORMAT]   (plain|json)
 
-DIR=$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )
-source $DIR/../lib/helpers.sh
-source $DIR/../lib/db.sh
+user=$1
 
-mysql_query "SELECT user FROM mysql.user"
+DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$DIR/../lib/helpers.sh"
+source "$DIR/../lib/db.sh"
+
+check_args '1' "$#" 'USER [FORMAT]'
+need_root
+is_user_valid "$user"
+
+sql "SELECT u.user,
+	IFNULL((SELECT GROUP_CONCAT(REPLACE(d.db, '\\\\_', '_') ORDER BY d.db) FROM mysql.db d
+		WHERE d.user = u.user AND d.host = 'localhost'), '')
+	FROM mysql.user u
+	WHERE u.host = 'localhost' AND u.user LIKE '$(sql_like "$user")\\_%' ORDER BY u.user" |
+	print_rows "${2:-plain}" "name databases:a"

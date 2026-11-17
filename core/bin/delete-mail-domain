@@ -1,20 +1,23 @@
 #!/bin/bash
+# info: delete a mail domain with all its mailboxes
+# options: USER DOMAIN
 
 user=$1
 domain=$2
 
-DIR=$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )
-source $DIR/../lib/helpers.sh
+DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$DIR/../lib/helpers.sh"
 
 check_args '2' "$#" 'USER DOMAIN'
+need_root
+is_user_valid "$user"
+is_mail_domain_valid "$user" "$domain"
 
-sed -i "/$domain/d" /etc/postfix/vmailbox_domains
-
-# Delete all associated addresses
-## Postfix
-sed -i "/$domain/d" /etc/postfix/vmailbox
-## Dovecot
-sed -i "/$domain/d" /etc/dovecot/passwd
-
+lock mail
+drop_lines /etc/postfix/vmailbox_domains ' ' "$domain"
+drop_lines /etc/postfix/vmailbox ' ' "$domain" domain
+drop_lines /etc/dovecot/passwd ':' "$domain" domain
 postmap /etc/postfix/vmailbox
-
+postfix reload > /dev/null 2>&1
+rm -rf "/home/vmail/$domain" "$(mail_dir "$user" "$domain")"
+exit 0

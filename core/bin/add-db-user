@@ -1,15 +1,20 @@
 #!/bin/bash
+# info: add a database user
+# options: USER DBUSER PASSWORD   (PASSWORD "-" reads it from stdin)
 
 user=$1
 dbuser=$2
-password=$3
 
-DIR=$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )
-source $DIR/../lib/helpers.sh
-source $DIR/../lib/db.sh
+DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$DIR/../lib/helpers.sh"
+source "$DIR/../lib/db.sh"
 
-check_args '3' "$#" 'USER USERNAME PASSWORD'
+check_args '3' "$#" 'USER DBUSER PASSWORD'
+need_root
+is_user_valid "$user"
+is_db_name_valid "$user" "$dbuser" 'database user'
+get_password "$3"
+db_user_exists "$dbuser" && fail "$E_EXISTS" "database user $dbuser already exists"
 
-mysql_query "CREATE USER $dbuser@localhost IDENTIFIED BY '$password'"
-check_result $? "Unable to create user $dbuser"
-
+sql "CREATE USER '$dbuser'@'localhost' IDENTIFIED BY '$(sql_escape "$password")'"
+check_result $? "unable to create database user $dbuser" "$E_DB"

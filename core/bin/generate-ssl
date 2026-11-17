@@ -1,25 +1,51 @@
 #!/bin/bash
+# info: get a certificate for a website and enable HTTPS
+# options: USER DOMAIN [MODE]   (letsencrypt|self-signed; self-signed is for domains that don't point here yet)
 
 user=$1
 domain=$2
+mode=${3:-letsencrypt}
 
-DIR=$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )
-source $DIR/../lib/helpers.sh
+DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$DIR/../lib/helpers.sh"
 
-check_args '2' "$#" 'USER DOMAIN'
+check_args '2' "$#" 'USER DOMAIN [MODE]'
+need_root
+is_user_valid "$user"
+is_site_valid "$user" "$domain"
 
-certbot certonly --webroot \
-  -w /home/$user/web/$domain/public_html \
-  -d $domain,www.$domain \
-  -n \
-  --agree-tos --email ssl@rentakloud.com
-check_result $? "Unable to generate SSL certificates"
+lock web
+dir=$(site_dir "$user" "$domain")
+case $mode in
+	letsencrypt)
+		names=(-d "$domain")
+		getent hosts "www.$domain" > /dev/null && names+=(-d "www.$domain")
+		# The challenge directory is served by every site and isn't writable by users
+		certbot certonly --webroot -w "$SAC_DATA/acme" --cert-name "$domain" "${names[@]}" \
+			-n --agree-tos --email "${ADMIN_EMAIL:-ssl@$FQDN}" > "$dir/certbot.log" 2>&1
+		check_result $? "unable to get a certificate: $(grep -m1 -iE 'detail|error|problem' "$dir/certbot.log")" "$E_CONNECT"
+		cert=/etc/letsencrypt/live/$domain/fullchain.pem
+		key=/etc/letsencrypt/live/$domain/privkey.pem
+		;;
+	self-signed)
+		cert=$dir/selfsigned.crt
+		key=$dir/selfsigned.key
+		openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 365 -subj "/CN=$domain" \
+			-addext "subjectAltName=DNS:$domain,DNS:www.$domain" -keyout "$key" -out "$cert" 2> /dev/null
+		check_result $? "unable to create a certificate" "$E_INVALID"
+		chmod 600 "$key"
+		;;
+	*) fail "$E_INVALID" "invalid mode :: $mode" ;;
+esac
 
-# Add to nginx
-sed -i "s/# ssl_/ssl_/g" /home/$user/conf/web/$domain/nginx.conf
-nginx -s reload
-
-# Add to Postfix
-
-
-# Add to Dovecot
+cp "$dir/site.conf" "$dir/site.conf.bak"
+set_conf "$dir/site.conf" SSL "$mode"
+set_conf "$dir/site.conf" SSL_CERT "$cert"
+set_conf "$dir/site.conf" SSL_KEY "$key"
+render_site_conf "$user" "$domain"
+if ! reload_nginx; then
+	mv "$dir/site.conf.bak" "$dir/site.conf"
+	render_site_conf "$user" "$domain"
+	fail "$E_RESTART" "unable to reload nginx"
+fi
+rm -f "$dir/site.conf.bak"

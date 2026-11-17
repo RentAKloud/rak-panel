@@ -1,7 +1,22 @@
 #!/bin/bash
+# info: list a user's databases
+# options: USER [FORMAT]   (plain|json)
 
-DIR=$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )
-source $DIR/../lib/helpers.sh
-source $DIR/../lib/db.sh
+user=$1
 
-mysql_query "SHOW DATABASES"
+DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$DIR/../lib/helpers.sh"
+source "$DIR/../lib/db.sh"
+
+check_args '1' "$#" 'USER [FORMAT]'
+need_root
+is_user_valid "$user"
+
+sql "SELECT s.schema_name,
+	IFNULL((SELECT GROUP_CONCAT(d.user ORDER BY d.user) FROM mysql.db d
+		WHERE REPLACE(d.db, '\\\\_', '_') = s.schema_name AND d.host = 'localhost'), ''),
+	IFNULL((SELECT SUM(t.data_length + t.index_length) FROM information_schema.tables t
+		WHERE t.table_schema = s.schema_name), 0)
+	FROM information_schema.schemata s
+	WHERE s.schema_name LIKE '$(sql_like "$user")\\_%' ORDER BY s.schema_name" |
+	print_rows "${2:-plain}" "name users:a size:n"

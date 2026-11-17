@@ -1,0 +1,13 @@
+[Unit]
+Description=SAC Panel API
+After=network.target
+
+[Service]
+User=sac-panel
+Group=sac-panel
+ExecStart=<ROOT>/bin/sac-panel-api --config /etc/sac-panel/api.toml
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

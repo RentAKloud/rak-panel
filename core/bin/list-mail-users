@@ -1,0 +1,17 @@
+#!/bin/bash
+# info: list the mailboxes of a mail domain
+# options: USER DOMAIN [FORMAT]   (plain|json)
+
+user=$1
+domain=$2
+
+DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$DIR/../lib/helpers.sh"
+
+check_args '2' "$#" 'USER DOMAIN [FORMAT]'
+need_root
+is_user_valid "$user"
+is_mail_domain_valid "$user" "$domain"
+
+awk -F: -v d="@$domain" 'substr($1, length($1) - length(d) + 1) == d { print $1 "\t" substr($1, 1, length($1) - length(d)) }' \
+	/etc/dovecot/passwd | sort | print_rows "${3:-plain}" "email name"

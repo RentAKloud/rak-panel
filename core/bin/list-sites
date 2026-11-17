@@ -1,0 +1,20 @@
+#!/bin/bash
+# info: list a user's websites
+# options: USER [FORMAT]   (plain|json)
+
+user=$1
+
+DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$DIR/../lib/helpers.sh"
+
+check_args '1' "$#" 'USER [FORMAT]'
+need_root
+is_user_valid "$user"
+
+for conf in "$(user_dir "$user")"/web/*/site.conf; do
+	[ -f "$conf" ] || continue
+	domain=$(basename "$(dirname "$conf")")
+	ssl=$(get_conf "$conf" SSL)
+	printf '%s\t%s\t%s\t%s\t%s\n' "$domain" "$(get_conf "$conf" TYPE)" "${ssl:-no}" "$(get_conf "$conf" CREATED)" \
+		"/home/$user/web/$domain/public_html"
+done | print_rows "${2:-plain}" "domain type ssl created path"

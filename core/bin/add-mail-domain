@@ -1,43 +1,28 @@
 #!/bin/bash
-
-# info: add mail domain
-# options: USER DOMAIN [ANTISPAM] [ANTIVIRUS] [DKIM] [DKIM_SIZE] [RESTART] [REJECT_SPAM]
+# info: add a mail domain
+# options: USER DOMAIN
 
 user=$1
 domain=$2
-antispam=${3-yes}
-antivirus=${4-yes}
-dkim=${5-yes}
-dkim_size=${6-2048}
-restart="$7"
-reject=${8-no}
 
-add_domain_to_postfix() {
-  # Check if the domain is already configured
-  # if grep -q "^virtual_mailbox_domains =.*$domain" /etc/postfix/main.cf; then
-  if grep -q "$domain" /etc/postfix/vmailbox_domains; then
-      echo "Domain $domain is already configured in Postfix."
-      return 1
-  fi
+DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$DIR/../lib/helpers.sh"
 
-  # Add domain to virtual mailbox domains list
-  echo "Adding domain $domain to Postfix configuration..."
-  echo $domain >> /etc/postfix/vmailbox_domains
+check_args '2' "$#" 'USER DOMAIN'
+need_root
+is_user_valid "$user"
+is_domain_format_valid "$domain"
 
-  postfix reload
+lock mail
+[ -z "$(mail_owner "$domain")" ] || fail "$E_EXISTS" "mail domain $domain already exists"
+grep -qxF "$domain" /etc/postfix/vmailbox_domains && fail "$E_EXISTS" "mail domain $domain already exists"
+# A domain hosted as a website by someone else can't be taken for mail
+owner=$(site_owner "$domain")
+[ -z "$owner" ] || [ "$owner" = "$user" ] || fail "$E_EXISTS" "domain $domain belongs to another user"
 
-  echo "Domain $domain has been added to Postfix."
-}
-
-# Needed for SSL
-add_domain_to_dovecot() {
-
-}
-
-# Check if domain argument is provided
-if [ $# -ne 2 ]; then
-  echo "Usage: $0 <user> <domain>"
-  exit 1
-fi
-
-add_domain_to_postfix "$1"
+dir=$(mail_dir "$user" "$domain")
+mkdir -p "$dir"
+echo "CREATED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$dir/domain.conf"
+echo "$domain" >> /etc/postfix/vmailbox_domains
+postfix reload > /dev/null 2>&1
+exit 0

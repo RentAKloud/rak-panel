@@ -1,51 +1,43 @@
 #!/bin/bash
-
-# Usage: add-site user domain
+# info: add a website (document root, nginx server block)
+# options: USER DOMAIN
 
 user=$1
 domain=$2
 
-DIR=$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )
-source $DIR/../lib/helpers.sh
+DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$DIR/../lib/helpers.sh"
 
-check_args '2' "$#" 'USER DOMAIN [IP] [RESTART] [ALIASES] [PROXY_EXTENSIONS]'
+check_args '2' "$#" 'USER DOMAIN'
+need_root
+is_user_valid "$user"
+is_domain_format_valid "$domain"
 
-# Check if domain is valid
-is_domain_format_valid $domain
+lock web
+owner=$(site_owner "$domain")
+[ -z "$owner" ] || fail "$E_EXISTS" "website $domain already exists"
+[ "$domain" != "$FQDN" ] || fail "$E_INUSE" "$domain is the panel's own name"
+[ ! -e "/etc/nginx/sites-enabled/$domain.conf" ] || fail "$E_EXISTS" "website $domain already exists"
 
-# Check if user exists
+# Files in the home directory are created as the user, never as root
+home=/home/$user/web/$domain
+as_user "$user" mkdir -p "$home/public_html" "$home/document_errors"
+check_result $? "unable to create $home" "$E_DISK"
+as_user "$user" cp -n "$SAC_TEMPLATES/index.html" "$home/public_html/"
+as_user "$user" cp -n "$SAC_TEMPLATES"/document_errors/* "$home/document_errors/"
 
+dir=$(site_dir "$user" "$domain")
+mkdir -p "$dir" /var/log/nginx/domains
+cat > "$dir/site.conf" << CONF
+CREATED=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+TYPE=blank
+CONF
+render_site_conf "$user" "$domain"
 
-# Check if domain already exists for this user
-# what if some other user has also added same domain?
-
-
-# Create directory structure for new domain
-mkdir /home/$user/web/$domain
-mkdir /home/$user/conf/web/$domain
-mkdir /home/$user/web/$domain/{public_html,cgi_bin,document_errors}
-
-# Generate nginx conf file
-touch /home/$user/conf/web/$domain/nginx.conf
-cat $DIR/../templates/nginx/new-site.conf | \
-	sed -e "s/<DOMAIN>/$domain/g; s/<USER>/$user/g" > \
-	/home/$user/conf/web/$domain/nginx.conf
-
-# Generate link to nginx conf file in /etc/nginx/sites-enabled
-# -s makes it a soft/symbolic link. We use it because `sed -i` doesn't works with hard links
-ln -s /home/$user/conf/web/$domain/nginx.conf /etc/nginx/sites-enabled/$domain.conf
-
-# Copy default index.html
-cp $DIR/../templates/index.html /home/$user/web/$domain/public_html/
-
-# Copy custom error page files
-cp -r $DIR/../templates/document_errors /home/$user/web/$domain
-
-# Set proper file permissions/ownerships
-chown -R $user:$user /home/$user/web/$domain/public_html
-
-# Reload nginx
-nginx -s reload
-
-# Generate SSL?
-generate-ssl $user $domain
+# A symbolic link, because sed -i doesn't work with hard links
+ln -s "$dir/nginx.conf" "/etc/nginx/sites-enabled/$domain.conf"
+if ! reload_nginx; then
+	rm -f "/etc/nginx/sites-enabled/$domain.conf"
+	rm -rf "$dir"
+	fail "$E_RESTART" "unable to reload nginx"
+fi

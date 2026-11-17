@@ -1,0 +1,15 @@
+#!/bin/bash
+# info: list panel users
+# options: [FORMAT]   (plain|json)
+
+DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$DIR/../lib/helpers.sh"
+
+need_root
+for conf in "$SAC_DATA"/users/*/user.conf; do
+	[ -f "$conf" ] || continue
+	dir=$(dirname "$conf")
+	sites=$(find "$dir/web" -mindepth 1 -maxdepth 1 -type d | wc -l)
+	printf '%s\t%s\t%s\t%s\t%s\n' "$(basename "$dir")" "$(get_conf "$conf" ROLE)" "$(get_conf "$conf" EMAIL)" \
+		"$(get_conf "$conf" CREATED)" "$sites"
+done | print_rows "${1:-plain}" "user role email created sites:n"

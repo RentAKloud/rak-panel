@@ -1,11 +1,26 @@
 #!/bin/bash
-
-# Usage: delete-site user domain
+# info: delete a website and its files
+# options: USER DOMAIN
 
 user=$1
 domain=$2
 
-rm -rf /home/$user/conf/web/$domain /home/$user/web/$domain
-rm /etc/nginx/sites-enabled/$domain.conf
+DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$DIR/../lib/helpers.sh"
 
-nginx -s reload
+check_args '2' "$#" 'USER DOMAIN'
+need_root
+is_user_valid "$user"
+is_site_valid "$user" "$domain"
+
+lock web
+rm -f "/etc/nginx/sites-enabled/$domain.conf"
+reload_nginx
+check_result $? "unable to reload nginx" "$E_RESTART"
+rm -rf "$(site_dir "$user" "$domain")"
+as_user "$user" rm -rf "/home/$user/web/$domain"
+rm -f "/var/log/nginx/domains/$domain.log" "/var/log/nginx/domains/$domain.error.log"
+if [ -d "/etc/letsencrypt/live/$domain" ]; then
+	certbot delete -n --cert-name "$domain" > /dev/null 2>&1
+fi
+exit 0

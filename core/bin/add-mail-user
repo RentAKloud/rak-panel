@@ -1,25 +1,28 @@
 #!/bin/bash
+# info: add a mailbox
+# options: USER DOMAIN NAME PASSWORD   (PASSWORD "-" reads it from stdin)
 
 user=$1
 domain=$2
-username=$3
-password=$4
-email="$username@$domain"
+name=$3
+email="$name@$domain"
 
-DIR=$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )
-source $DIR/../lib/helpers.sh
+DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$DIR/../lib/helpers.sh"
 
-check_args '4' "$#" 'USER DOMAIN USERNAME PASSWORD'
+check_args '4' "$#" 'USER DOMAIN NAME PASSWORD'
+need_root
+is_user_valid "$user"
+is_mail_domain_valid "$user" "$domain"
+is_mail_name_valid "$name"
+get_password "$4"
 
-# Check if user and domain are valid
+lock mail
+grep -q "^$(printf '%s' "$email" | sed 's/\./\\./g'):" /etc/dovecot/passwd && fail "$E_EXISTS" "mailbox $email already exists"
 
-# Append to virtual mailbox file and
-echo "$email  $domain/$username/" >> /etc/postfix/vmailbox
-# Update Postfix lookup table
+hash=$(printf '%s' "$password" | openssl passwd -6 -stdin)
+check_result $? "unable to hash the password" "$E_PASSWORD"
+
+echo "$email  $domain/$name/Maildir/" >> /etc/postfix/vmailbox
 postmap /etc/postfix/vmailbox
-
-# Hash the passwd
-hash=$(doveadm pw -p $password)
-
-# Append to Dovecot's passwd file
-echo "$email:$hash::::::" >> /etc/dovecot/passwd
+echo "$email:{SHA512-CRYPT}$hash::::::" >> /etc/dovecot/passwd

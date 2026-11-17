@@ -1,0 +1,35 @@
+#!/bin/bash
+# info: delete a panel user with all sites, databases and mail domains
+# options: USER
+
+user=$1
+
+DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$DIR/../lib/helpers.sh"
+source "$DIR/../lib/db.sh"
+
+check_args '1' "$#" 'USER'
+need_root
+is_user_valid "$user"
+
+dir=$(user_dir "$user")
+for d in "$dir"/web/*/; do
+	[ -d "$d" ] && "$DIR/delete-site" "$user" "$(basename "$d")"
+done
+for d in "$dir"/mail/*/; do
+	[ -d "$d" ] && "$DIR/delete-mail-domain" "$user" "$(basename "$d")"
+done
+for db in $(sql "SHOW DATABASES LIKE '$(sql_like "$user")\\_%'"); do
+	"$DIR/delete-db" "$user" "$db"
+done
+for dbuser in $(sql "SELECT user FROM mysql.user WHERE host = 'localhost' AND user LIKE '$(sql_like "$user")\\_%'"); do
+	"$DIR/delete-db-user" "$user" "$dbuser"
+done
+
+lock users
+rm -f "/etc/php/$PHP_VERSION/fpm/pool.d/sac-$user.conf"
+reload_fpm
+pkill -KILL -u "$user" 2> /dev/null
+userdel -r "$user" 2> /dev/null
+check_result $? "unable to delete system user $user" "$E_INVALID"
+rm -rf "$dir"

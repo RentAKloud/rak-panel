@@ -1,18 +1,30 @@
 #!/bin/bash
+# info: add a database, optionally granting a database user full access to it
+# options: USER DBNAME [DBUSER]
 
 user=$1
 database=$2
 dbuser=$3
 
-DIR=$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )
-source $DIR/../lib/helpers.sh
-source $DIR/../lib/db.sh
+DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$DIR/../lib/helpers.sh"
+source "$DIR/../lib/db.sh"
 
-check_args '3' "$#" 'USER DBNAME DBUSER'
+check_args '2' "$#" 'USER DBNAME [DBUSER]'
+need_root
+is_user_valid "$user"
+is_db_name_valid "$user" "$database"
+if [ -n "$dbuser" ]; then
+	is_db_name_valid "$user" "$dbuser" 'database user'
+	db_user_exists "$dbuser" || fail "$E_NOTEXIST" "database user $dbuser does not exist"
+fi
+db_exists "$database" && fail "$E_EXISTS" "database $database already exists"
 
-mysql_query "CREATE DATABASE \`$database\`"
-check_result $? "Unable to create database $database"
+sql "CREATE DATABASE \`$database\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+check_result $? "unable to create database $database" "$E_DB"
 
-mysql_query "GRANT ALL PRIVILEGES ON \`$database\`.* TO \`$dbuser\`@\`localhost\`"
-check_result $? "Could not assign permissions on $database to $dbuser"
-
+if [ -n "$dbuser" ]; then
+	# _ is a wildcard in grants, so it is escaped
+	sql "GRANT ALL PRIVILEGES ON \`$(sql_like "$database")\`.* TO '$dbuser'@'localhost'"
+	check_result $? "could not grant $dbuser access to $database" "$E_DB"
+fi

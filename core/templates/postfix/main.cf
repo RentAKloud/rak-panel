@@ -1,77 +1,42 @@
-# See /usr/share/postfix/main.cf.dist for a commented, more complete version
-
-
-# Debian specific:  Specifying a file name will cause the first
-# line of that file to be used as the name.  The Debian default
-# is /etc/mailname.
-#myorigin = /etc/mailname
-
-smtpd_banner = $myhostname ESMTP $mail_name (Debian/GNU)
+smtpd_banner = $myhostname ESMTP
 biff = no
-
-# appending .domain is the MUA's job.
 append_dot_mydomain = no
-
-# Uncomment the next line to generate "delayed mail" warnings
-#delay_warning_time = 4h
-
 readme_directory = no
-
-# See http://www.postfix.org/COMPATIBILITY_README.html -- default to 3.6 on
-# fresh installs.
 compatibility_level = 3.6
 
-
-
-# TLS parameters
-smtpd_tls_cert_file=/etc/letsencrypt/live/<FQDN>/fullchain.pem
-smtpd_tls_key_file=/etc/letsencrypt/live/<FQDN>/privkey.pem
-smtpd_tls_security_level=may
-
-smtp_tls_CApath=/etc/ssl/certs
-smtp_tls_security_level=may
-smtp_tls_session_cache_database = btree:${data_directory}/smtp_scache
-
-tls_server_sni_maps = hash:/etc/postfix/vmail_ssl.map
-
-
-smtpd_relay_restrictions = permit_mynetworks permit_sasl_authenticated defer_unauth_destination
 myhostname = <FQDN>
+myorigin = $myhostname
+mydestination = $myhostname, localhost
+mynetworks = 127.0.0.0/8 [::ffff:127.0.0.0]/104 [::1]/128
 alias_maps = hash:/etc/aliases
 alias_database = hash:/etc/aliases
-myorigin = /etc/mailname
-mydestination = $myhostname, localhost
-relayhost =
-mynetworks = 127.0.0.0/8 [::ffff:127.0.0.0]/104 [::1]/128
-mailbox_size_limit = 0
-recipient_delimiter = +
 inet_interfaces = all
 inet_protocols = all
+recipient_delimiter = +
+mailbox_size_limit = 0
 
-# Hosted domains
+# TLS (the panel's certificate)
+smtpd_tls_cert_file = /etc/sac-panel/ssl/panel.crt
+smtpd_tls_key_file = /etc/sac-panel/ssl/panel.key
+smtpd_tls_security_level = may
+smtpd_tls_auth_only = yes
+smtp_tls_CApath = /etc/ssl/certs
+smtp_tls_security_level = may
+smtp_tls_session_cache_database = btree:${data_directory}/smtp_scache
+
+# Hosted domains: add-mail-domain / add-mail-user edit these
 virtual_mailbox_domains = /etc/postfix/vmailbox_domains
 virtual_mailbox_base = /home/vmail
 virtual_mailbox_maps = hash:/etc/postfix/vmailbox
-virtual_minimum_uid = 100
+virtual_minimum_uid = 5000
 virtual_uid_maps = static:5000
 virtual_gid_maps = static:5000
 
-#virtual_alias_domains =
-#virtual_alias_maps = hash:/etc/postfix/virtual
-
-# Use Maildir (separate files per email) instead of Mbox
-#home_mailbox=mail/
-
-smtpd_recipient_restrictions = permit_sasl_authenticated permit_mynetworks reject_unauth_destination
-smtpd_helo_required = yes
-smtpd_helo_restrictions =
-  permit_mynetworks,
-  permit_sasl_authenticated,
-  reject_invalid_helo_hostname,
-  reject_non_fqdn_helo_hostname,
-  reject_unknown_helo_hostname,
-  check_helo_access hash:/etc/postfix/helo_access
-
+# SMTP logins are checked by Dovecot
 smtpd_sasl_type = dovecot
 smtpd_sasl_path = private/auth
 smtpd_sasl_auth_enable = yes
+
+smtpd_helo_required = yes
+smtpd_relay_restrictions = permit_mynetworks permit_sasl_authenticated defer_unauth_destination
+smtpd_recipient_restrictions = permit_sasl_authenticated permit_mynetworks reject_unauth_destination

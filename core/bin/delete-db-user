@@ -1,13 +1,19 @@
 #!/bin/bash
+# info: delete a database user
+# options: USER DBUSER
 
 user=$1
-dbuser=$2@localhost
+dbuser=$2
 
-DIR=$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )
-source $DIR/../lib/helpers.sh
-source $DIR/../lib/db.sh
+DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$DIR/../lib/helpers.sh"
+source "$DIR/../lib/db.sh"
 
-check_args '2' "$#" 'USER USERNAME'
+check_args '2' "$#" 'USER DBUSER'
+need_root
+is_user_valid "$user"
+is_db_name_valid "$user" "$dbuser" 'database user'
+db_user_exists "$dbuser" || fail "$E_NOTEXIST" "database user $dbuser does not exist"
 
-mysql_query "DROP USER $dbuser"
-check_result $? "Unable to delete user $dbuser"
+sql "DROP USER '$dbuser'@'localhost'"
+check_result $? "unable to delete database user $dbuser" "$E_DB"
