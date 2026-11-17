@@ -54,13 +54,13 @@
           {
             "loop": true,
             "data": [
-              { "domain": "mysql-db1" },
-              { "domain": "mariadb2" },
-              { "domain": "wp0123456" },
-              { "domain": "test_db_1" }
+              { "name": "mysql-db1" },
+              { "name": "mariadb2" },
+              { "name": "wp0123456" },
+              { "name": "test_db_1" }
             ],
-            "fetch": "/websites",
-            "content": "raw:components/website-list-item.html"
+            "fetch": "/databases",
+            "content": "raw:components/database-list-item.html"
           }
         ]
       }

@@ -20,6 +20,11 @@ export default [
     component: () => fetch("/pages/databases.json").then((res) => res.json()),
   },
   {
+    path: "/databases/new",
+    component: () =>
+      fetch("/pages/database-new.json").then((res) => res.json()),
+  },
+  {
     path: "/domains",
     component: () => fetch("/pages/domains.json").then((res) => res.json()),
   },

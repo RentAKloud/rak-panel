@@ -88,6 +88,10 @@ async function jsonToHtml(json) {
           }
 
           result = result.replace(`{${slot.key}}`, slot.component);
+
+          if (slot.script) {
+            _scripts += slot.script;
+          }
         }
       }
 

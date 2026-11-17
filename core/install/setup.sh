@@ -77,11 +77,12 @@ tar -xf roundcubemail-1.6.6-complete.tar.gz -C /var/www/roundcube --strip-compon
 rm roundcubemail-1.6.6-complete.tar.gz
 
 # Setup phpMyAdmin
+PHPMYADMIN_VER=5.2.1
 echo "###  Installing phpMyAdmin  ###"
-curl -O https://files.phpmyadmin.net/phpMyAdmin/5.2.1/phpMyAdmin-5.2.1-all-languages.zip
-unzip -q phpMyAdmin-5.2.1-all-languages.zip -d /var/www/
-mv /var/www/phpMyAdmin-5.2.1-all-languages /var/www/phpmyadmin
-rm phpMyAdmin-5.2.1-all-languages.zip
+curl -O https://files.phpmyadmin.net/phpMyAdmin/$PHPMYADMIN_VER/phpMyAdmin-$PHPMYADMIN_VER-all-languages.zip
+unzip -q phpMyAdmin-$PHPMYADMIN_VER-all-languages.zip -d /var/www/
+mv /var/www/phpMyAdmin-$PHPMYADMIN_VER-all-languages /var/www/phpmyadmin
+rm phpMyAdmin-$PHPMYADMIN_VER-all-languages.zip
 
 # Set proper file permissions/ownerships
 chown -R www-data:www-data /var/www/roundcube

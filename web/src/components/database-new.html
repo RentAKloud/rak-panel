@@ -1,0 +1,33 @@
+<div class="space-y-4">
+  <h3 class="font-bold text-2xl">New Database</h3>
+
+  <div class="bg-base-200 p-6">
+    <form class="space-y-10 w-96">
+      <label class="floating-label">
+        <span>Database Name</span>
+        <input name="name" class="input input-lg w-full" />
+      </label>
+
+      <label class="floating-label">
+        <span>Database</span>
+        <select name="type" class="select select-lg w-full">
+          <option selected>MySQL</option>
+          <option>MariaDB</option>
+          <option>PostgresQL</option>
+        </select>
+      </label>
+
+      <label class="floating-label">
+        <span>DB Username</span>
+        <input name="username" class="input input-lg w-full" />
+      </label>
+
+      <label class="floating-label">
+        <span>DB Password</span>
+        <input name="password" type="password" class="input input-lg w-full" />
+      </label>
+
+      <button class="btn btn-soft btn-primary">Create</button>
+    </form>
+  </div>
+</div>

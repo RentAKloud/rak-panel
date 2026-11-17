@@ -13,7 +13,10 @@
     ],
     "children": [
       {
-        "ele": "p",
+        "ele": "div",
+        "attrs": {
+          "class": "p-10"
+        },
         "content": "Domains list"
       }
     ]

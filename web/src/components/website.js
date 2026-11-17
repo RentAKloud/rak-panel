@@ -1,7 +1,4 @@
 const { domain } = history.state.params;
-for (let [_, ele] of document.querySelectorAll(".domain-name").entries()) {
-  ele.innerHTML = domain;
-}
 
 async function init() {
   const root = document.querySelector("#web-root");
