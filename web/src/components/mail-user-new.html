@@ -1,0 +1,10 @@
+<form class="flex flex-wrap gap-2 items-start" data-api="POST /mail/domains/{domain}/accounts">
+  <label class="input">
+    <input name="name" class="grow" placeholder="name" aria-label="Mailbox name" autocapitalize="none" required />
+    <span class="text-base-content/60">@{domain}</span>
+  </label>
+  <input name="password" type="password" class="input" placeholder="Password" aria-label="Password"
+    minlength="8" autocomplete="new-password" required />
+  <button class="btn btn-primary">+ Add mailbox</button>
+  <p class="text-error text-sm basis-full" role="alert" data-error></p>
+</form>

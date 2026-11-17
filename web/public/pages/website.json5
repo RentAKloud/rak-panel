@@ -8,8 +8,7 @@
       },
       {
         "key": "sidebar",
-        "component": "raw:components/sidebar-website.html",
-        "script": "raw:components/sidebar-website.js"
+        "component": "raw:components/sidebar.html"
       }
     ],
     "children": [
@@ -17,7 +16,7 @@
         "ele": "div",
         attrs: {class: "p-10 h-full"},
         "content": "raw:components/website.html",
-        "script": 'raw:components/website.js'
+        "script": "raw:components/website.js"
       }
     ]
   }

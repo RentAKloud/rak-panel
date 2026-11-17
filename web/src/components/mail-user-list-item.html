@@ -1,0 +1,9 @@
+<div class="p-6 flex justify-between bg-base-200 items-center rounded-2xl gap-4">
+  <span class="font-bold break-all">{email}</span>
+  <div class="flex gap-2">
+    <button class="btn btn-soft" data-api="PUT /mail/domains/{domain}/accounts/{name}/password"
+      data-ask-password="New password for {email}" data-done="Password changed">Change password</button>
+    <button class="btn btn-soft btn-error" data-api="DELETE /mail/domains/{domain}/accounts/{name}"
+      data-confirm="Delete {email} and all its mail?">Delete</button>
+  </div>
+</div>

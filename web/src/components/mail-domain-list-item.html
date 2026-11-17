@@ -1,0 +1,11 @@
+<div class="p-6 flex justify-between bg-base-200 items-center rounded-2xl gap-4">
+  <div>
+    <span class="font-bold">{domain}</span>
+    <div class="text-sm text-base-content/60">Mailboxes: {accounts}</div>
+  </div>
+  <div class="flex gap-2">
+    <a class="btn btn-soft btn-primary" href="/emails/{domain}">Mailboxes</a>
+    <button class="btn btn-soft btn-error" data-api="DELETE /mail/domains/{domain}"
+      data-confirm="Delete {domain} with all its mailboxes and mail?">Delete</button>
+  </div>
+</div>

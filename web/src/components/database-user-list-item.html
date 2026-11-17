@@ -1,0 +1,12 @@
+<div class="p-6 flex justify-between bg-base-200 items-center rounded-2xl gap-4">
+  <div>
+    <span class="font-bold">{name}</span>
+    <div class="text-sm text-base-content/60">Databases: {databases}</div>
+  </div>
+  <div class="flex gap-2">
+    <button class="btn btn-soft" data-api="PUT /database-users/{name}/password"
+      data-ask-password="New password for {name}" data-done="Password changed">Change password</button>
+    <button class="btn btn-soft btn-error" data-api="DELETE /database-users/{name}"
+      data-confirm="Delete database user {name}?">Delete</button>
+  </div>
+</div>

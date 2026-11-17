@@ -1,0 +1,22 @@
+# sac-panel-api --config FILE   (default: $SAC_PANEL_CONFIG or ./config.toml)
+
+listen = "127.0.0.1:8084"
+
+# Scripts that do the work; with sudo = true they are run as `sudo -n <core_bin>/<script>`
+core_bin = "/usr/local/sac-panel/core/bin"
+sudo = true
+
+# Built front end (web/dist); leave out to serve the API only
+web_root = "/usr/local/sac-panel/web"
+
+# false only for plain-http development
+secure_cookies = true
+
+# Peers whose X-Forwarded-For is trusted (the reverse proxy)
+trusted_proxies = ["127.0.0.1"]
+
+# Keys for the billing platform: `Authorization: Bearer <key>` gives access to /api/admin
+api_keys = []
+
+session_idle_minutes = 60
+session_max_hours = 12

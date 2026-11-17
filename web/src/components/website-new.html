@@ -1,59 +1,28 @@
 <div class="space-y-4">
   <h3 class="font-bold text-2xl">New Website</h3>
 
-  <div class="bg-base-200 p-6">
-    <form class="space-y-10">
-      <div class="space-y-4">
-        <label class="floating-label">
-          <span>Domain</span>
-          <input
-            name="domain"
-            class="input input-lg"
-            placeholder="example.com"
-          />
-        </label>
-
-        <label class="label">
-          <input type="checkbox" class="checkbox checkbox-primary" />
-          Use temporary domain
-        </label>
-      </div>
+  <div class="bg-base-200 p-6 rounded-2xl">
+    <form class="space-y-8 max-w-md" data-api="POST /sites" data-then="/websites/{domain}">
+      <label class="floating-label">
+        <span>Domain</span>
+        <input name="domain" class="input input-lg w-full" placeholder="example.com"
+          autocapitalize="none" spellcheck="false" required />
+      </label>
 
       <label class="floating-label">
         <span>Template</span>
-        <select name="template" class="select select-lg">
-          <option selected>WordPress</option>
-          <option>Laravel</option>
-          <option>Joomla</option>
-          <option>OrangeHRM</option>
-          <option>PrestaShop</option>
-          <option>Seo Panel</option>
-          <option>Blank</option>
+        <select name="template" class="select select-lg w-full">
+          <option value="wordpress" selected>WordPress</option>
+          <option value="blank">Blank</option>
         </select>
       </label>
 
-      <div
-        class="collapse collapse-arrow bg-base-100 border border-base-300"
-        onclick="javascript:this.classList.toggle('collapse-open')"
-      >
-        <div class="collapse-title font-semibold">Advanced Settings</div>
-        <div class="collapse-content text-sm space-y-6">
-          <div>
-            <label class="fieldset-label text-lg mb-2">Database</label>
-            <select name="database" class="select select-lg grow">
-              <option selected>Create New (Recommended)</option>
-              <option>existing-db-1</option>
-            </select>
-          </div>
+      <p class="text-sm text-base-content/60">
+        WordPress is downloaded and connected to a new database; you finish the installation on the site itself.
+      </p>
+      <p class="text-error text-sm" role="alert" data-error></p>
 
-          <label class="input input-lg">
-            <span>Install Location</span>
-            <input name="location" class="grow" placeholder="/public_html/" />
-          </label>
-        </div>
-      </div>
-
-      <button class="btn btn-soft btn-primary">Create</button>
+      <button class="btn btn-primary">Create</button>
     </form>
   </div>
 </div>

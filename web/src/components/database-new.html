@@ -1,33 +1,32 @@
 <div class="space-y-4">
   <h3 class="font-bold text-2xl">New Database</h3>
 
-  <div class="bg-base-200 p-6">
-    <form class="space-y-10 w-96">
-      <label class="floating-label">
-        <span>Database Name</span>
-        <input name="name" class="input input-lg w-full" />
+  <div class="bg-base-200 p-6 rounded-2xl">
+    <form class="space-y-8 max-w-md" data-api="POST /databases" data-then="/databases">
+      <label class="input input-lg w-full">
+        <span class="text-base-content/60">{me}_</span>
+        <input name="name" data-prefix class="grow" placeholder="Database name" aria-label="Database name"
+          pattern="[a-z0-9_]+" autocapitalize="none" required />
+      </label>
+
+      <label class="input input-lg w-full">
+        <span class="text-base-content/60">{me}_</span>
+        <input name="user" data-prefix class="grow" placeholder="Database user" aria-label="Database user"
+          pattern="[a-z0-9_]+" autocapitalize="none" required />
       </label>
 
       <label class="floating-label">
-        <span>Database</span>
-        <select name="type" class="select select-lg w-full">
-          <option selected>MySQL</option>
-          <option>MariaDB</option>
-          <option>PostgresQL</option>
-        </select>
+        <span>Password for the database user</span>
+        <input name="password" type="password" class="input input-lg w-full" minlength="8"
+          placeholder="Password for the database user" autocomplete="new-password" required />
       </label>
 
-      <label class="floating-label">
-        <span>DB Username</span>
-        <input name="username" class="input input-lg w-full" />
-      </label>
+      <p class="text-sm text-base-content/60">
+        MariaDB. The user is created and gets full access to the new database. Lower-case letters, digits and _ only.
+      </p>
+      <p class="text-error text-sm" role="alert" data-error></p>
 
-      <label class="floating-label">
-        <span>DB Password</span>
-        <input name="password" type="password" class="input input-lg w-full" />
-      </label>
-
-      <button class="btn btn-soft btn-primary">Create</button>
+      <button class="btn btn-primary">Create</button>
     </form>
   </div>
 </div>

@@ -13,23 +13,9 @@
     ],
     "children": [
       {
-        "component": "raw:components/form.html"
-      },
-      {
         "ele": "div",
-        "attrs": [
-          {
-            "class": "bg-pink-300 border-2 p-4"
-          }
-        ],
-        "children": [
-          {
-            "ele": "input",
-            "attrs": {
-              "placeholder": "example input"
-            }
-          }
-        ]
+        attrs: {class: "p-8"},
+        "content": "raw:components/user-new.html"
       }
     ]
   }

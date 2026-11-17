@@ -1,0 +1,49 @@
+[
+  {
+    "component": "raw:components/drawer-layout.html",
+    "slots": [
+      {
+        "key": "navbar",
+        "component": "raw:components/navbar.html"
+      },
+      {
+        "key": "sidebar",
+        "component": "raw:components/sidebar.html"
+      }
+    ],
+    "children": [
+      {
+        "ele": "div",
+        "attrs": { "class": "p-10 space-y-2" },
+        "children": [
+          {
+            "ele": "a",
+            "attrs": { "class": "link link-hover text-sm", "href": "/emails" },
+            "content": "&larr; Emails"
+          },
+          {
+            "ele": "h3",
+            "attrs": { "class": "font-bold text-2xl" },
+            "content": "{domain}"
+          },
+          {
+            "ele": "div",
+            "attrs": { "class": "pb-2" },
+            "content": "raw:components/mail-user-new.html"
+          },
+          {
+            "loop": true,
+            "fetch": "/mail/domains/{domain}/accounts",
+            "empty": "No mailboxes yet.",
+            "content": "raw:components/mail-user-list-item.html"
+          },
+          {
+            "ele": "div",
+            "attrs": { "class": "pt-6" },
+            "content": "raw:components/mail-settings.html"
+          }
+        ]
+      }
+    ]
+  }
+]

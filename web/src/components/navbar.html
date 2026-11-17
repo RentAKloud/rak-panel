@@ -21,11 +21,13 @@
     </label>
   </div>
   <div class="mx-2 flex-1 px-2"></div>
-  <div class="hidden flex-none lg:block">
-    <ul class="menu menu-horizontal">
+  <div class="flex-none">
+    <ul class="menu menu-horizontal items-center">
       <!-- Navbar menu content here -->
-      <li><a href="/help">Help</a></li>
-      <li><a>Account</a></li>
+      <li><a href="/account">{me}</a></li>
+      <li>
+        <button data-api="POST /auth/logout" data-then="/login">Sign out</button>
+      </li>
     </ul>
   </div>
 </div>

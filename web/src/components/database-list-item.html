@@ -1,11 +1,16 @@
 <div
-  class="database p-6 flex justify-between bg-base-200 items-center rounded-2xl"
+  class="database p-6 flex justify-between bg-base-200 items-center rounded-2xl gap-4"
   data-filter="{name}"
 >
   <div>
-    <a target="_blank" class="link link-hover">{name}</a>
+    <span class="font-bold">{name}</span>
+    <div class="text-sm text-base-content/60">
+      Users: {users} &middot; <span data-bytes="{size}"></span>
+    </div>
   </div>
-  <div>
-    <a class="btn btn-soft btn-primary" href="/databases/{name}">Web Panel</a>
+  <div class="flex gap-2">
+    <a class="btn btn-soft btn-primary" href="/phpmyadmin/" target="_blank" rel="noopener">phpMyAdmin</a>
+    <button class="btn btn-soft btn-error" data-api="DELETE /databases/{name}"
+      data-confirm="Delete database {name} and all its data?">Delete</button>
   </div>
 </div>

@@ -1,0 +1,25 @@
+<main class="min-h-screen flex items-center justify-center bg-base-200 p-4">
+  <form
+    class="bg-base-100 rounded-2xl p-8 w-full max-w-sm space-y-6"
+    data-api="POST /auth/login"
+    data-then="/"
+  >
+    <h1 class="text-2xl font-bold">SAC Panel</h1>
+
+    <label class="floating-label">
+      <span>User name</span>
+      <input name="username" class="input input-lg w-full" placeholder="User name"
+        autocomplete="username" autocapitalize="none" required autofocus />
+    </label>
+
+    <label class="floating-label">
+      <span>Password</span>
+      <input name="password" type="password" class="input input-lg w-full" placeholder="Password"
+        autocomplete="current-password" required />
+    </label>
+
+    <p class="text-error text-sm" role="alert" data-error></p>
+
+    <button class="btn btn-primary w-full">Sign in</button>
+  </form>
+</main>

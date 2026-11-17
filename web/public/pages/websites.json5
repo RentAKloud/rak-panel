@@ -18,13 +18,13 @@
         "children": [
           {
             "ele": "h3",
-            "attrs": { "class": "font-bold" },
+            "attrs": { "class": "font-bold text-2xl" },
             "content": "Websites"
           },
           {
             "ele": "div",
             "attrs": {
-              "class": "flex justify-between",
+              "class": "flex justify-between gap-2",
             },
             "children": [
               {
@@ -32,10 +32,11 @@
                 "attrs": {
                   "class": "input mb-4",
                   "id": "search",
-                  "placeholder": "Search by domain, email or name",
+                  "placeholder": "Search by domain",
+                  "aria-label": "Search by domain",
                   "oninput": " \
-                    javascript:document.querySelectorAll('.website').forEach(w => { \
-                      if (w.dataset['filter'].includes(this.value)) { \
+                    javascript:document.querySelectorAll('[data-filter]').forEach(w => { \
+                      if (w.dataset['filter'].includes(this.value.toLowerCase())) { \
                         w.classList.remove('hidden') \
                       } else { w.classList.add('hidden') } \
                     })"
@@ -53,13 +54,8 @@
           },
           {
             "loop": true,
-            "data": [
-              { "domain": "rentakloud.com" },
-              { "domain": "example.com" },
-              { "domain": "johndoe.org" },
-              { "domain": "erp.rentakloud.com" }
-            ],
-            "fetch": "/websites",
+            "fetch": "/sites",
+            "empty": "No websites yet.",
             "content": "raw:components/website-list-item.html"
           }
         ]

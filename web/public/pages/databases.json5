@@ -17,29 +17,13 @@
         "attrs": { "class": "p-10 space-y-2" },
         "children": [
           {
-            "ele": "h3",
-            "attrs": { "class": "font-bold" },
-            "content": "Databases"
-          },
-          {
             "ele": "div",
-            "attrs": {
-              "class": "flex justify-between",
-            },
+            "attrs": { "class": "flex justify-between items-center mb-4" },
             "children": [
               {
-                "ele": "input",
-                "attrs": {
-                  "class": "input mb-4",
-                  "id": "search",
-                  "placeholder": "Search by domain, email or name",
-                  "oninput": " \
-                    javascript:document.querySelectorAll('.website').forEach(w => { \
-                      if (w.dataset['filter'].includes(this.value)) { \
-                        w.classList.remove('hidden') \
-                      } else { w.classList.add('hidden') } \
-                    })"
-                }
+                "ele": "h3",
+                "attrs": { "class": "font-bold text-2xl" },
+                "content": "Databases"
               },
               {
                 "ele": "a",
@@ -53,14 +37,20 @@
           },
           {
             "loop": true,
-            "data": [
-              { "name": "mysql-db1" },
-              { "name": "mariadb2" },
-              { "name": "wp0123456" },
-              { "name": "test_db_1" }
-            ],
             "fetch": "/databases",
+            "empty": "No databases yet.",
             "content": "raw:components/database-list-item.html"
+          },
+          {
+            "ele": "h3",
+            "attrs": { "class": "font-bold text-2xl pt-8 pb-2" },
+            "content": "Database users"
+          },
+          {
+            "loop": true,
+            "fetch": "/database-users",
+            "empty": "No database users yet.",
+            "content": "raw:components/database-user-list-item.html"
           }
         ]
       }

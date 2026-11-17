@@ -1,0 +1,25 @@
+<div class="space-y-4">
+  <h3 class="font-bold text-2xl">Account</h3>
+
+  <div class="bg-base-200 p-6 rounded-2xl">
+    <form class="space-y-8 max-w-md" data-api="PUT /auth/password" data-done="Password changed">
+      <p>Signed in as <span class="font-bold">{me}</span></p>
+
+      <label class="floating-label">
+        <span>Current password</span>
+        <input name="current" type="password" class="input input-lg w-full" placeholder="Current password"
+          autocomplete="current-password" required />
+      </label>
+
+      <label class="floating-label">
+        <span>New password</span>
+        <input name="password" type="password" class="input input-lg w-full" placeholder="New password"
+          minlength="8" autocomplete="new-password" required />
+      </label>
+
+      <p class="text-error text-sm" role="alert" data-error></p>
+
+      <button class="btn btn-primary">Change password</button>
+    </form>
+  </div>
+</div>

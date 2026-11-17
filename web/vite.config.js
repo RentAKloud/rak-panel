@@ -6,6 +6,10 @@ import { readdir, readFile, writeFile, mkdir } from "fs/promises";
 import JSON5 from "json5";
 
 export default defineConfig({
+  server: {
+    // the panel API (sac-panel-api), e.g. through an ssh tunnel to a test server
+    proxy: { "/api": process.env.SAC_API || "http://127.0.0.1:8084" },
+  },
   plugins: [
     tailwindcss(),
     // {

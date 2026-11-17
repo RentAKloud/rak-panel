@@ -1,0 +1,15 @@
+<div class="p-6 flex justify-between bg-base-200 items-center rounded-2xl gap-4" data-filter="{user}">
+  <div>
+    <span class="font-bold">{user}</span>
+    <span class="badge badge-soft">{role}</span>
+    <div class="text-sm text-base-content/60">{email} &middot; Websites: {sites}</div>
+  </div>
+  <div class="flex gap-2">
+    <button class="btn btn-soft btn-primary" data-api="POST /admin/users/{user}/login-token"
+      data-then="{path}">Sign in as</button>
+    <button class="btn btn-soft" data-api="PUT /admin/users/{user}/password"
+      data-ask-password="New password for {user}" data-done="Password changed">Change password</button>
+    <button class="btn btn-soft btn-error" data-api="DELETE /admin/users/{user}"
+      data-confirm="Delete {user} with all websites, databases and mail?">Delete</button>
+  </div>
+</div>

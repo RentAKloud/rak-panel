@@ -1,78 +1,51 @@
-<template>
+<template id="website">
   <div class="space-y-4">
-    <h3 class="font-bold">Dashboard</h3>
+    <a href="/websites" class="link link-hover text-sm">&larr; Websites</a>
 
     <section class="bg-base-200 p-6 rounded-2xl space-y-4">
-      <div class="flex flex-col">
-        <span class="domain-name font-bold">{domain}</span>
-        <span>Created: {createdAt}</span>
+      <div class="flex flex-wrap justify-between gap-4 items-start">
+        <div class="flex flex-col">
+          <span class="domain-name font-bold text-2xl">{domain}</span>
+          <span class="text-sm text-base-content/60">Created <span data-time="{created}">{created}</span></span>
+        </div>
+        <a class="btn btn-soft btn-primary" href="{scheme}://{domain}" target="_blank" rel="noopener">Open site</a>
       </div>
 
-      <div class="flex flex-col lg:flex-row gap-6">
-        <div
-          class="p-8 rounded-2xl border border-gray-300 dark:border-gray-500 lg:w-1/4 hover:bg-primary/20"
-        >
-          Domain
+      <dl class="grid gap-4 md:grid-cols-3">
+        <div class="p-4 rounded-2xl border border-base-300">
+          <dt class="text-sm text-base-content/60">Type</dt>
+          <dd class="font-bold">{type}</dd>
         </div>
-        <div
-          class="p-8 rounded-2xl border border-gray-300 dark:border-gray-500 lg:w-1/4 hover:bg-primary/20"
-        >
-          Hosting
+        <div class="p-4 rounded-2xl border border-base-300">
+          <dt class="text-sm text-base-content/60">HTTPS</dt>
+          <dd class="font-bold">{sslLabel}</dd>
         </div>
-        <div
-          class="p-8 rounded-2xl border border-gray-300 dark:border-gray-500 lg:w-1/4 hover:bg-primary/20"
-        >
-          Email
+        <div class="p-4 rounded-2xl border border-base-300">
+          <dt class="text-sm text-base-content/60">Files</dt>
+          <dd class="font-mono text-sm break-all">{path}</dd>
         </div>
-        <div
-          class="p-8 rounded-2xl border border-gray-300 dark:border-gray-500 lg:w-1/4 hover:bg-primary/20"
-        >
-          Backups
-        </div>
-      </div>
+      </dl>
     </section>
 
-    <section class="flex flex-col-reverse lg:flex-row gap-10">
-      <section class="flex flex-col gap-6">
-        <div class="bg-base-200 rounded-2xl p-10">
-          <h4 class="text-green-500 dark:text-green-400 font-bold mb-2">
-            Website is safe
-          </h4>
-          <p class="text-neutral-400">No malware found</p>
-        </div>
+    <section class="bg-base-200 p-6 rounded-2xl space-y-2">
+      <h3 class="font-bold">HTTPS certificate</h3>
+      <p class="text-sm text-base-content/60">
+        A free Let's Encrypt certificate. The domain has to point to this server first.
+      </p>
+      <button class="btn btn-soft btn-primary" data-api="POST /sites/{domain}/ssl"
+        data-done="HTTPS is on for {domain}">{sslAction}</button>
+    </section>
 
-        <div class="bg-base-200 rounded-2xl p-10">
-          <h4 class="font-bold mb-2">Resource Usage</h4>
-          <p class="">40% of resources used</p>
-          <progress
-            class="progress progress-info w-56"
-            value="40"
-            max="100"
-          ></progress>
-        </div>
-      </section>
+    <section class="flex flex-col lg:flex-row gap-6">
+      <a href="/databases" class="flex-1"><div class="p-6 bg-base-200 rounded-lg">Databases</div></a>
+      <a href="/emails" class="flex-1"><div class="p-6 bg-base-200 rounded-lg">Emails</div></a>
+    </section>
 
-      <section class="flex flex-col w-full gap-6">
-        <section class="flex flex-col lg:flex-row gap-6 justify-between">
-          <a href="/websites/{domain}/files" class="flex-1"
-            ><div class="p-6 bg-base-200 rounded-lg">File Manager</div></a
-          >
-          <a href="/websites/{domain}/databases" class="flex-1"
-            ><div class="p-6 bg-base-200 rounded-lg">Databases</div></a
-          >
-          <a href="/websites/{domain}/wp" class="flex-1"
-            ><div class="p-6 bg-base-200 rounded-lg">Wordpress Overview</div></a
-          >
-        </section>
-
-        <section class="bg-base-200 p-6 rounded-2xl">
-          <h3 class="font-bold">Clear Cache</h3>
-        </section>
-
-        <section class="bg-base-200 p-6 rounded-2xl">
-          <h3 class="font-bold">Optimizations</h3>
-        </section>
-      </section>
+    <section class="bg-base-200 p-6 rounded-2xl space-y-2">
+      <h3 class="font-bold">Delete website</h3>
+      <p class="text-sm text-base-content/60">Removes the site and all its files. Databases are kept.</p>
+      <button class="btn btn-soft btn-error" data-api="DELETE /sites/{domain}" data-then="/websites"
+        data-confirm="Delete {domain} and all its files?">Delete website</button>
     </section>
   </div>
 </template>

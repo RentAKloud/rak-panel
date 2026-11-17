@@ -14,10 +14,8 @@
     "children": [
       {
         "ele": "div",
-        "attrs": {
-          "class": "p-10"
-        },
-        "content": "Domains list"
+        attrs: {class: "p-8"},
+        "content": "raw:components/account.html"
       }
     ]
   }
