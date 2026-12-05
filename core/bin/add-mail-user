@@ -12,12 +12,13 @@ source "$DIR/../lib/helpers.sh"
 
 check_args '4' "$#" 'USER DOMAIN NAME PASSWORD'
 need_root
-is_user_valid "$user"
+is_user_active "$user"
 is_mail_domain_valid "$user" "$domain"
 is_mail_name_valid "$name"
 get_password "$4"
 
 lock mail
+check_limit "$user" mailboxes
 grep -q "^$(printf '%s' "$email" | sed 's/\./\\./g'):" /etc/dovecot/passwd && fail "$E_EXISTS" "mailbox $email already exists"
 
 hash=$(printf '%s' "$password" | openssl passwd -6 -stdin)

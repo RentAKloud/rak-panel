@@ -12,13 +12,14 @@ source "$DIR/../lib/db.sh"
 
 check_args '2' "$#" 'USER DBNAME [DBUSER]'
 need_root
-is_user_valid "$user"
+is_user_active "$user"
 is_db_name_valid "$user" "$database"
 if [ -n "$dbuser" ]; then
 	is_db_name_valid "$user" "$dbuser" 'database user'
 	db_user_exists "$dbuser" || fail "$E_NOTEXIST" "database user $dbuser does not exist"
 fi
 db_exists "$database" && fail "$E_EXISTS" "database $database already exists"
+check_limit "$user" dbs
 
 sql "CREATE DATABASE \`$database\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 check_result $? "unable to create database $database" "$E_DB"

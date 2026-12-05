@@ -24,6 +24,7 @@ lock users
 useradd -m -d "/home/$user" -k /dev/null -s /usr/sbin/nologin -U "$user"
 check_result $? "unable to create system user $user" "$E_INVALID"
 echo "$user:$password" | chpasswd
+quotas_on && setquota -u "$user" 0 0 0 0 "$(home_fs)"
 
 # nginx (www-data) may enter the home directory, other users may not
 chgrp www-data "/home/$user"

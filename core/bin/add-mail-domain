@@ -10,7 +10,7 @@ source "$DIR/../lib/helpers.sh"
 
 check_args '2' "$#" 'USER DOMAIN'
 need_root
-is_user_valid "$user"
+is_user_active "$user"
 is_domain_format_valid "$domain"
 
 lock mail

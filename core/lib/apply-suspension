@@ -1,0 +1,25 @@
+#!/bin/bash
+# Brings websites, the PHP pool, mail sign-in and processes in line with the user's SUSPENDED flag
+
+user=$1
+source "$(dirname "${BASH_SOURCE[0]}")/helpers.sh"
+
+pool=/etc/php/$PHP_VERSION/fpm/pool.d/sac-$user.conf
+for d in "$(user_dir "$user")"/web/*/; do
+	[ -d "$d" ] && render_site_conf "$user" "$(basename "$d")"
+done
+lock mail
+if is_suspended "$user"; then
+	[ -f "$pool" ] && mv "$pool" "$pool.off"
+	set_mail_logins "$user" off
+	pkill -KILL -u "$user" 2> /dev/null
+	for d in "$(user_dir "$user")"/mail/*/; do
+		[ -d "$d" ] && doveadm kick "*@$(basename "$d")" > /dev/null 2>&1
+	done
+else
+	[ -f "$pool.off" ] && mv "$pool.off" "$pool"
+	set_mail_logins "$user" on
+fi
+reload_fpm || fail "$E_RESTART" "unable to reload PHP-FPM"
+reload_nginx || fail "$E_RESTART" "unable to reload nginx"
+exit 0

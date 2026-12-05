@@ -27,9 +27,11 @@ for dbuser in $(sql "SELECT user FROM mysql.user WHERE host = 'localhost' AND us
 done
 
 lock users
-rm -f "/etc/php/$PHP_VERSION/fpm/pool.d/sac-$user.conf"
+rm -f "/etc/php/$PHP_VERSION/fpm/pool.d/sac-$user.conf" "/etc/php/$PHP_VERSION/fpm/pool.d/sac-$user.conf.off"
 reload_fpm
 pkill -KILL -u "$user" 2> /dev/null
+# quotas belong to the uid, which the next new user may get
+quotas_on && setquota -u "$user" 0 0 0 0 "$(home_fs)"
 userdel -r "$user" 2> /dev/null
 check_result $? "unable to delete system user $user" "$E_INVALID"
 rm -rf "$dir"

@@ -11,9 +11,11 @@ source "$DIR/../lib/db.sh"
 
 check_args '2' "$#" 'USER DOMAIN'
 need_root
-is_user_valid "$user"
+is_user_active "$user"
 is_domain_format_valid "$domain"
 [ -z "$(site_owner "$domain")" ] || fail "$E_EXISTS" "website $domain already exists"
+check_limit "$user" sites
+check_limit "$user" dbs
 
 # The archive is cached; wordpress.org is asked at most once a day
 cache=$SAC_DATA/cache/wordpress.tar.gz

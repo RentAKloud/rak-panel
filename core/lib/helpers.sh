@@ -115,6 +115,14 @@ is_user_valid() {
 	[ -f "$(user_dir "$1")/user.conf" ] || fail "$E_NOTEXIST" "user $1 does not exist"
 }
 
+is_suspended() { [ "$(get_conf "$(user_dir "$1")/user.conf" SUSPENDED)" = yes ]; }
+
+# For scripts that add things: a suspended account can't
+is_user_active() {
+	is_user_valid "$1"
+	! is_suspended "$1" || fail "$E_SUSPENDED" "account $1 is suspended"
+}
+
 as_user() { # USER COMMAND...
 	local u=$1
 	shift
@@ -133,6 +141,53 @@ set_conf() { # FILE KEY VALUE
 	[ -f "$1" ] && awk -F= -v k="$2" '$1 != k' "$1" > "$tmp"
 	echo "$2=$3" >> "$tmp"
 	mv "$tmp" "$1"
+}
+
+# --- plan limits (LIMIT_* in user.conf, 0 or missing = unlimited) ---
+
+# Prints site, database, mailbox and disk (KiB) usage as tab separated values
+user_usage() { # USER
+	local dir sites dbs boxes home db mail d
+	dir=$(user_dir "$1")
+	sites=$(find "$dir/web" -mindepth 1 -maxdepth 1 -type d | wc -l)
+	dbs=$(sql "SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name LIKE '$(sql_like "$1")\\_%'")
+	db=$(sql "SELECT IFNULL(SUM(data_length + index_length), 0) DIV 1024 FROM information_schema.tables WHERE table_schema LIKE '$(sql_like "$1")\\_%'")
+	boxes=0
+	mail=0
+	for d in "$dir"/mail/*/; do
+		[ -d "$d" ] || continue
+		d=$(basename "$d")
+		boxes=$((boxes + $(awk -F: -v d="@$d" 'substr($1, length($1) - length(d) + 1) == d' /etc/dovecot/passwd | wc -l)))
+		[ -d "/home/vmail/$d" ] && mail=$((mail + $(du -sk "/home/vmail/$d" | cut -f1)))
+	done
+	if quotas_on; then
+		home=$(quota -w -u "$1" 2> /dev/null | awk 'NR > 2 { gsub(/\*/, "", $2); print $2; exit }')
+	fi
+	[ -n "$home" ] || home=$(du -sk "/home/$1" | cut -f1)
+	printf '%s\t%s\t%s\t%s\n' "$sites" "${dbs:-0}" "$boxes" "$((home + ${db:-0} + mail))"
+}
+
+home_fs() { findmnt -n -o TARGET --target /home; }
+quotas_on() { quotaon -pu "$(home_fs)" 2> /dev/null | grep -q ' is on'; }
+
+# Fails when adding one more KIND (sites|dbs|mailboxes) would pass the plan, or the disk is full
+check_limit() { # USER KIND
+	local conf max usage n disk
+	conf=$(user_dir "$1")/user.conf
+	usage=$(user_usage "$1")
+	case $2 in
+		sites) n=$(cut -f1 <<< "$usage"); max=$(get_conf "$conf" LIMIT_SITES) ;;
+		dbs) n=$(cut -f2 <<< "$usage"); max=$(get_conf "$conf" LIMIT_DBS) ;;
+		mailboxes) n=$(cut -f3 <<< "$usage"); max=$(get_conf "$conf" LIMIT_MAILBOXES) ;;
+	esac
+	if [ "${max:-0}" -gt 0 ] && [ "$n" -ge "$max" ]; then
+		fail "$E_LIMIT" "plan limit reached: $max ${2/dbs/databases}"
+	fi
+	max=$(get_conf "$conf" LIMIT_DISK_MB)
+	disk=$(cut -f4 <<< "$usage")
+	if [ "${max:-0}" -gt 0 ] && [ "$disk" -ge $((max * 1024)) ]; then
+		fail "$E_LIMIT" "plan limit reached: disk space ($max MB) is full"
+	fi
 }
 
 # --- output ---
@@ -185,15 +240,17 @@ is_site_valid() { # USER DOMAIN
 
 # Writes the site's nginx.conf from the template and its site.conf
 render_site_conf() { # USER DOMAIN
-	local dir cert key
+	local dir cert key tpl
 	dir=$(site_dir "$1" "$2")
 	cert=$(get_conf "$dir/site.conf" SSL_CERT)
 	key=$(get_conf "$dir/site.conf" SSL_KEY)
+	tpl=$SAC_TEMPLATES/nginx/new-site.conf
+	is_suspended "$1" && tpl=$SAC_TEMPLATES/nginx/suspended-site.conf
 	if [ -n "$cert" ] && [ -r "$cert" ] && [ -r "$key" ]; then
-		sed -e 's/^<SSL>//' "$SAC_TEMPLATES/nginx/new-site.conf"
+		sed -e 's/^<SSL>//' "$tpl"
 	else
-		sed -e '/^<SSL>/d' "$SAC_TEMPLATES/nginx/new-site.conf"
-	fi | sed -e "s|<DOMAIN>|$2|g; s|<USER>|$1|g; s|<CERT>|$cert|g; s|<KEY>|$key|g" > "$dir/nginx.conf"
+		sed -e '/^<SSL>/d' "$tpl"
+	fi | sed -e "s|<DOMAIN>|$2|g; s|<USER>|$1|g; s|<CERT>|$cert|g; s|<KEY>|$key|g; s|<TEMPLATES>|$SAC_TEMPLATES|g" > "$dir/nginx.conf"
 }
 
 reload_nginx() {
@@ -234,4 +291,27 @@ drop_lines() { # FILE SEP KEY [domain]
 	chown --reference="$1" "$tmp"
 	chmod --reference="$1" "$tmp"
 	mv "$tmp" "$1"
+}
+
+source "$SAC_CORE/lib/db.sh"
+
+# Turns IMAP/SMTP sign-in for all of a user's mailboxes off or back on (a "!" in front of the hash)
+set_mail_logins() { # USER on|off
+	local domains tmp
+	domains=$(find "$(user_dir "$1")/mail" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | tr '\n' ' ')
+	[ -n "$domains" ] || return 0
+	tmp=$(mktemp /etc/dovecot/passwd.XXXXXX)
+	awk -F: -v OFS=: -v doms="$domains" -v mode="$2" '
+		BEGIN { n = split(doms, d, " "); for (i = 1; i <= n; i++) own["@" d[i]] = 1 }
+		{
+			at = index($1, "@")
+			if (at && (substr($1, at) in own)) {
+				sub(/^!/, "", $2)
+				if (mode == "off") $2 = "!" $2
+			}
+			print
+		}' /etc/dovecot/passwd > "$tmp"
+	chown --reference=/etc/dovecot/passwd "$tmp"
+	chmod --reference=/etc/dovecot/passwd "$tmp"
+	mv "$tmp" /etc/dovecot/passwd
 }

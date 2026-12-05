@@ -1,0 +1,26 @@
+#!/bin/bash
+# info: show a panel user with plan limits and usage (disk in MB)
+# options: USER [FORMAT]   (plain|json)
+
+user=$1
+
+DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$DIR/../lib/helpers.sh"
+
+check_args '1' "$#" 'USER [FORMAT]'
+need_root
+is_user_valid "$user"
+
+conf=$(user_dir "$user")/user.conf
+IFS=$'\t' read -r sites dbs boxes disk <<< "$(user_usage "$user")"
+c() { local v; v=$(get_conf "$conf" "$1"); echo "${v:-$2}"; }
+row=$(printf '%s\t' "$user" "$(c ROLE user)" "$(c EMAIL)" "$(c CREATED)" "$(c SUSPENDED no)" \
+	"$(c LIMIT_SITES 0)" "$(c LIMIT_DBS 0)" "$(c LIMIT_MAILBOXES 0)" "$(c LIMIT_DISK_MB 0)" \
+	"$sites" "$dbs" "$boxes" "$(((disk + 1023) / 1024))" "$(quotas_on && echo yes || echo no)")
+cols="user role email created suspended:b limit_sites:n limit_dbs:n limit_mailboxes:n limit_disk_mb:n"
+cols="$cols sites:n dbs:n mailboxes:n disk_mb:n quota:b"
+if [ "${2:-plain}" = json ]; then
+	echo "${row%$'\t'}" | print_rows json "$cols" | sed 's/^\[//; s/\]$//'
+else
+	paste <(tr ' ' '\n' <<< "$cols" | sed 's/:.*//' | tr a-z A-Z) <(tr '\t' '\n' <<< "${row%$'\t'}") | column -t -s $'\t'
+fi

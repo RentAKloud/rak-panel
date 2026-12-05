@@ -1,0 +1,35 @@
+#!/bin/bash
+# info: set a user's plan limits (0 = unlimited); applies the disk quota when /home has quotas on
+# options: USER [sites=N] [dbs=N] [mailboxes=N] [disk_mb=N]
+
+user=$1
+
+DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$DIR/../lib/helpers.sh"
+
+check_args '2' "$#" 'USER [sites=N] [dbs=N] [mailboxes=N] [disk_mb=N]'
+need_root
+is_user_valid "$user"
+shift
+
+conf=$(user_dir "$user")/user.conf
+lock users
+for arg in "$@"; do
+	key=${arg%%=*}
+	value=${arg#*=}
+	[[ $value =~ ^[0-9]{1,9}$ ]] || fail "$E_INVALID" "invalid limit :: $arg"
+	case $key in
+		sites) set_conf "$conf" LIMIT_SITES "$value" ;;
+		dbs) set_conf "$conf" LIMIT_DBS "$value" ;;
+		mailboxes) set_conf "$conf" LIMIT_MAILBOXES "$value" ;;
+		disk_mb) set_conf "$conf" LIMIT_DISK_MB "$value" ;;
+		*) fail "$E_INVALID" "unknown limit :: $key" ;;
+	esac
+done
+
+if quotas_on; then
+	hard=$(($(get_conf "$conf" LIMIT_DISK_MB) * 1024))
+	setquota -u "$user" $((hard * 95 / 100)) "$hard" 0 0 "$(home_fs)"
+	check_result $? "unable to set the disk quota" "$E_DISK"
+fi
+exit 0

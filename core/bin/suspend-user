@@ -1,0 +1,20 @@
+#!/bin/bash
+# info: suspend a user: websites show a suspended page, PHP, mail and panel sign-in stop (mail is still received)
+# options: USER
+
+user=$1
+
+DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$DIR/../lib/helpers.sh"
+
+check_args '1' "$#" 'USER'
+need_root
+is_user_valid "$user"
+conf=$(user_dir "$user")/user.conf
+[ "$(get_conf "$conf" ROLE)" != admin ] || fail "$E_FORBIDEN" "admin accounts can't be suspended"
+is_suspended "$user" && fail "$E_SUSPENDED" "account $user is already suspended"
+
+lock users
+set_conf "$conf" SUSPENDED yes
+set_conf "$conf" SUSPENDED_AT "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+"$DIR/../lib/apply-suspension" "$user"

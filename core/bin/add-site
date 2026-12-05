@@ -10,7 +10,7 @@ source "$DIR/../lib/helpers.sh"
 
 check_args '2' "$#" 'USER DOMAIN'
 need_root
-is_user_valid "$user"
+is_user_active "$user"
 is_domain_format_valid "$domain"
 [[ $domain != www.* ]] || fail "$E_INVALID" "leave out the www. (it is served as well) :: $domain"
 
@@ -19,6 +19,7 @@ owner=$(site_owner "$domain")
 [ -z "$owner" ] || fail "$E_EXISTS" "website $domain already exists"
 [ "$domain" != "$FQDN" ] || fail "$E_INUSE" "$domain is the panel's own name"
 [ ! -e "/etc/nginx/sites-enabled/$domain.conf" ] || fail "$E_EXISTS" "website $domain already exists"
+check_limit "$user" sites
 
 # Files in the home directory are created as the user, never as root
 home=/home/$user/web/$domain

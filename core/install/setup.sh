@@ -22,7 +22,7 @@ apt-get update -q
 debconf-set-selections <<< "postfix postfix/mailname string $fqdn"
 debconf-set-selections <<< "postfix postfix/main_mailer_type string 'Internet Site'"
 apt-get install -y -q --no-install-recommends \
-	curl rsyslog sudo openssl certbot \
+	curl rsyslog sudo openssl certbot quota \
 	nginx \
 	postfix dovecot-core dovecot-imapd dovecot-pop3d \
 	php-fpm php-cli php-mbstring php-mysql php-xml php-intl php-curl php-gd php-imagick php-zip \
@@ -64,6 +64,21 @@ postconf -P submission/inet/syslog_name=postfix/submission submission/inet/smtpd
 	submission/inet/smtpd_sasl_auth_enable=yes submission/inet/smtpd_relay_restrictions=permit_sasl_authenticated,reject
 cp "$SAC_TEMPLATES/dovecot/dovecot.conf" /etc/dovecot/dovecot.conf
 systemctl restart dovecot postfix
+
+echo "###  Disk quotas  ###"
+# Needs /home on a filesystem mounted with usrquota (or ext4 with the quota feature)
+home_fs=$(findmnt -n -o TARGET --target /home)
+if findmnt -n -o OPTIONS --target /home | grep -qE '(^|,)(usr)?quota(,|$)|usrjquota'; then
+	if ! tune2fs -l "$(findmnt -n -o SOURCE --target /home)" 2> /dev/null | grep -q 'features:.*quota'; then
+		[ -f "$home_fs/aquota.user" ] || quotacheck -cum "$home_fs"
+	fi
+	quotaon -u "$home_fs" 2> /dev/null || true
+fi
+if quotaon -pu "$home_fs" 2> /dev/null | grep -q ' is on'; then
+	echo "user quotas are on for $home_fs"
+else
+	echo "no user quotas on $home_fs (mount it with usrquota for hard disk limits); disk limits are checked from usage"
+fi
 
 echo "###  Web  ###"
 mkdir -p /etc/nginx/sites-enabled /etc/nginx/snippets /var/log/nginx/domains
