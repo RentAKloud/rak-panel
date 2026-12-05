@@ -1,7 +1,8 @@
-<div class="p-6 flex justify-between bg-base-200 items-center rounded-2xl gap-4" data-filter="{user}">
+<div class="p-6 flex flex-wrap justify-between bg-base-200 items-center rounded-2xl gap-4 group" data-filter="{user}" data-suspended="{suspended}">
   <div>
     <span class="font-bold">{user}</span>
     <span class="badge badge-soft">{role}</span>
+    <span class="badge badge-warning hidden group-data-[suspended=true]:inline-flex">Suspended</span>
     <div class="text-sm text-base-content/60">{email} &middot; Websites: {sites}</div>
   </div>
   <div class="flex gap-2">
@@ -9,6 +10,11 @@
       data-then="{path}">Sign in as</button>
     <button class="btn btn-soft" data-api="PUT /admin/users/{user}/password"
       data-ask-password="New password for {user}" data-done="Password changed">Change password</button>
+    <button class="btn btn-soft btn-warning group-data-[suspended=true]:hidden" data-api="POST /admin/users/{user}/suspend"
+      data-confirm="Suspend {user}? Their websites, mail sign-in and panel access stop until unsuspended."
+      data-done="{user} suspended">Suspend</button>
+    <button class="btn btn-soft hidden group-data-[suspended=true]:inline-flex" data-api="POST /admin/users/{user}/unsuspend"
+      data-done="{user} unsuspended">Unsuspend</button>
     <button class="btn btn-soft btn-error" data-api="DELETE /admin/users/{user}"
       data-confirm="Delete {user} with all websites, databases and mail?">Delete</button>
   </div>

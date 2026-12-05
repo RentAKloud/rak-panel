@@ -55,7 +55,23 @@ change-db-user-password USER DBUSER PASSWORD
 add-mail-domain USER DOMAIN               delete-mail-domain USER DOMAIN     list-mail-domains USER
 add-mail-user USER DOMAIN NAME PASSWORD   delete-mail-user USER DOMAIN NAME  list-mail-users USER DOMAIN
 change-mail-user-password USER DOMAIN NAME PASSWORD
+get-user USER                             set-user-limits USER [sites=N] [dbs=N] [mailboxes=N] [disk_mb=N]
+suspend-user USER                         unsuspend-user USER
 ```
+
+### Plan limits and suspension
+
+`set-user-limits` stores the plan in the user's `user.conf` (0 = unlimited). Adding a site, database or mailbox
+past its limit, or anything while the disk limit is used up, fails with exit code 8 (HTTP 403). `get-user` shows
+the limits next to the usage; disk usage counts the home directory, the user's databases and their mailboxes.
+
+When `/home` is mounted with `usrquota` (`setup.sh` turns quotas on if it is), the disk limit is also a kernel
+quota on the home directory, so uploads and PHP stop at the limit. Databases (owned by `mysql`) and mail (owned by
+`vmail`) are only counted, not stopped by the quota. Without quotas the limit is only checked when adding things.
+
+`suspend-user` keeps everything but stops it from being used: the websites answer 503 with a notice page, the
+PHP pool is switched off, mailbox passwords are disabled (mail is still received) and panel sign-in is refused.
+`unsuspend-user` undoes all of it. Admin accounts can't be suspended.
 
 Errors go to stderr as `Error: ...` with the exit codes of `core/lib/helpers.sh` (2 invalid, 3 doesn't exist,
 4 exists, ...). The API turns those into HTTP statuses.
@@ -73,12 +89,14 @@ else. Sessions are a cookie (`POST /api/auth/login`); they are kept in memory, s
 | `GET/POST /api/database-users`, `DELETE /api/database-users/{name}`, `PUT .../password` | database users |
 | `GET/POST /api/mail/domains`, `DELETE /api/mail/domains/{domain}` | mail domains |
 | `GET/POST /api/mail/domains/{domain}/accounts`, `DELETE .../{name}`, `PUT .../{name}/password` | mailboxes |
-| `GET/POST /api/admin/users`, `DELETE /api/admin/users/{user}`, `PUT .../password` | panel users (admins) |
+| `GET /api/account` | the signed-in user's plan limits and usage |
+| `GET/POST /api/admin/users`, `GET/DELETE /api/admin/users/{user}`, `PUT .../password` | panel users (admins) |
+| `PUT /api/admin/users/{user}/limits`, `POST .../suspend`, `POST .../unsuspend` | plan limits (`sites`, `databases`, `mailboxes`, `disk_mb`) and suspension |
 | `POST /api/admin/users/{user}/login-token` → `GET /api/sso?token=` | one-time link (60 s) that signs a browser in as the user |
 
 `/api/admin` also accepts `Authorization: Bearer <key>` with a key from `api_keys` in `api.toml`. That is the
 door for the billing platform: create the account when a plan is bought, send the customer to the panel with a
-login token, delete the account when the plan ends.
+login token, set its limits from the plan, suspend it while unpaid and delete it when the plan ends.
 
 ## Development
 

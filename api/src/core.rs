@@ -17,6 +17,8 @@ pub const LONG: Duration = Duration::from_secs(300);
 const E_INVALID: i32 = 2;
 const E_NOTEXIST: i32 = 3;
 const E_EXISTS: i32 = 4;
+pub const E_SUSPENDED: i32 = 5;
+const E_UNSUSPENDED: i32 = 6;
 const E_INUSE: i32 = 7;
 const E_LIMIT: i32 = 8;
 pub const E_PASSWORD: i32 = 9;
@@ -38,8 +40,8 @@ impl From<Failure> for ApiError {
         let status = match f.code {
             E_INVALID | E_PASSWORD => StatusCode::BAD_REQUEST,
             E_NOTEXIST => StatusCode::NOT_FOUND,
-            E_EXISTS | E_INUSE => StatusCode::CONFLICT,
-            E_LIMIT | E_FORBIDDEN => StatusCode::FORBIDDEN,
+            E_EXISTS | E_INUSE | E_UNSUSPENDED => StatusCode::CONFLICT,
+            E_LIMIT | E_FORBIDDEN | E_SUSPENDED => StatusCode::FORBIDDEN,
             E_CONNECT => StatusCode::BAD_GATEWAY,
             _ => StatusCode::INTERNAL_SERVER_ERROR,
         };

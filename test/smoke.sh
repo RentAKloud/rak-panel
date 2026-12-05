@@ -80,6 +80,42 @@ printf 'Subject: smoke\n\nhello\n' | sendmail -f root@localhost info@smoke.test
 sleep 3
 check "mail is delivered" sh -c "ls /home/vmail/smoke.test/info/Maildir/new/* "
 
+# plan limits, set to what the account uses now
+usage=$(/usr/local/sac-panel/core/bin/get-user $U json)
+n() { sed "s/.*\"$1\":\([0-9]*\).*/\1/" <<< "$usage"; }
+lim=$(($(n disk_mb) + 30))
+expect 200 "platform sets plan limits" "${key[@]}" -X PUT $B/admin/users/$U/limits -d "{\"sites\":$(n sites),\"databases\":$(n dbs),\"mailboxes\":$(n mailboxes),\"disk_mb\":$lim}"
+expect 200 "customer sees plan usage" $B/account
+check "usage reports the limits" grep -q "\"limit_sites\":$(n sites),.*\"sites\":$(n sites)," /tmp/smoke.out
+expect 403 "site limit" -X POST $B/sites -d '{"domain":"three.smoke.test"}'
+expect 403 "database limit" -X POST $B/databases -d "{\"name\":\"${U}_three\"}"
+expect 403 "mailbox limit" -X POST $B/mail/domains/smoke.test/accounts -d "{\"name\":\"two\",\"password\":\"$PW\"}"
+if quotaon -pu "$(findmnt -n -o TARGET --target /home)" 2> /dev/null | grep -q ' is on'; then
+	check "disk quota is set" sh -c "quota -w -u $U | awk 'NR > 2 { exit \$4 != $((lim * 1024)) }'"
+	check "disk quota stops writes" sh -c "! runuser -u $U -- dd if=/dev/zero of=/home/$U/big bs=1M count=$((lim + 10)) status=none"
+	rm -f /home/$U/big
+else
+	echo "skip  disk quota (no user quotas on /home)"
+fi
+
+# suspension
+expect 200 "platform suspends the account" "${key[@]}" -X POST $B/admin/users/$U/suspend
+expect 401 "suspension ends sessions" $B/sites
+sleep 1
+check "suspended site shows the notice" sh -c "curl -s -o /tmp/smoke.page -w '%{http_code}' -H 'Host: smoke.test' http://127.0.0.1/who.php | grep -q 503 && grep -q 'temporarily unavailable' /tmp/smoke.page"
+expect 403 "suspended account can't sign in" -X POST $B/auth/login -d "{\"username\":\"$U\",\"password\":\"$PW\"}"
+expect 403 "no sign-in link while suspended" "${key[@]}" -X POST $B/admin/users/$U/login-token
+check "suspended mailbox can't log in" sh -c "! doveadm auth test info@smoke.test '$PW'"
+printf 'Subject: smoke\n\nhello\n' > /tmp/smoke.mail
+check "suspended mailbox can't send" sh -c "! curl -sk --max-time 20 smtp://127.0.0.1:587 --ssl-reqd -u 'info@smoke.test:$PW' --mail-from info@smoke.test --mail-rcpt info@smoke.test -T /tmp/smoke.mail"
+check "suspended account can't add sites (cli)" sh -c "! /usr/local/sac-panel/core/bin/add-site $U four.smoke.test"
+expect 200 "platform unsuspends the account" "${key[@]}" -X POST $B/admin/users/$U/unsuspend
+sleep 1
+check "php runs again" test "$(curl -s -H 'Host: smoke.test' http://127.0.0.1/who.php)" = $U
+check "mailbox login again" doveadm auth test info@smoke.test "$PW"
+check "mailbox can send again" curl -sk --max-time 20 smtp://127.0.0.1:587 --ssl-reqd -u "info@smoke.test:$PW" --mail-from info@smoke.test --mail-rcpt info@smoke.test -T /tmp/smoke.mail
+expect 200 "sign in again" -X POST $B/auth/login -d "{\"username\":\"$U\",\"password\":\"$PW\"}"
+
 T=$(curl -sk "${key[@]}" -X POST $B/admin/users/$U/login-token | sed 's/.*"path":"\([^"]*\)".*/\1/')
 check "platform sign-in link works once" sh -c "[ \$(curl -sk -o /dev/null -w '%{http_code}' 'https://127.0.0.1:8083$T') = 303 ] && [ \$(curl -sk -o /dev/null -w '%{http_code}' 'https://127.0.0.1:8083$T') = 401 ]"
 

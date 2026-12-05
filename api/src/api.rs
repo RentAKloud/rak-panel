@@ -39,6 +39,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/auth/logout", post(logout))
         .route("/auth/me", get(me))
         .route("/auth/password", put(change_password))
+        .route("/account", get(account))
         .route("/sso", get(sso))
         .route("/sites", get(sites).post(add_site))
         .route("/sites/{domain}", get(site).delete(delete_site))
@@ -54,7 +55,10 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/mail/domains/{domain}/accounts/{name}", delete(delete_mail_user))
         .route("/mail/domains/{domain}/accounts/{name}/password", put(mail_user_password))
         .route("/admin/users", get(users).post(add_user))
-        .route("/admin/users/{user}", delete(delete_user))
+        .route("/admin/users/{user}", get(user).delete(delete_user))
+        .route("/admin/users/{user}/limits", put(user_limits))
+        .route("/admin/users/{user}/suspend", post(suspend_user))
+        .route("/admin/users/{user}/unsuspend", post(unsuspend_user))
         .route("/admin/users/{user}/password", put(user_password))
         .route("/admin/users/{user}/login-token", post(login_token))
         .fallback(|| async { ApiError::new(StatusCode::NOT_FOUND, "no such endpoint") })
@@ -146,10 +150,18 @@ fn session_cookie(st: &AppState, value: &str, max_age: u64) -> HeaderValue {
         .expect("cookie")
 }
 
+/// Whether the user is an admin; a suspended account is refused.
 async fn role_of(st: &AppState, user: &str) -> Result<bool, ApiError> {
     let list = st.core.json("list-users", &[]).await?;
-    let row = list.as_array().and_then(|a| a.iter().find(|u| u["user"] == user));
-    Ok(row.ok_or_else(ApiError::unauthorized)?["role"] == "admin")
+    let row = list.as_array().and_then(|a| a.iter().find(|u| u["user"] == user)).ok_or_else(ApiError::unauthorized)?;
+    if row["suspended"] == true {
+        return Err(suspended());
+    }
+    Ok(row["role"] == "admin")
+}
+
+fn suspended() -> ApiError {
+    ApiError::new(StatusCode::FORBIDDEN, "this account is suspended")
 }
 
 fn ok() -> Json<Value> {
@@ -176,6 +188,9 @@ async fn login(State(st): St, ConnectInfo(peer): ConnectInfo<SocketAddr>, header
         return Err(wrong());
     }
     if let Err(f) = st.core.run("check-user-password", &[&b.username], Some(&b.password), SHORT).await {
+        if f.code == core::E_SUSPENDED {
+            return Err(suspended());
+        }
         // an unknown user answers like a wrong password
         if f.code > 0 {
             st.limiter.fail(&ip);
@@ -199,6 +214,11 @@ async fn logout(State(st): St, auth: Auth) -> Response {
 
 async fn me(auth: Auth) -> Json<Value> {
     Json(json!({ "user": auth.user, "admin": auth.admin }))
+}
+
+/// Plan limits and usage (measuring disk use takes a moment, so it isn't part of /auth/me).
+async fn account(State(st): St, auth: Auth) -> Res {
+    Ok(Json(st.core.json("get-user", &[&auth.user]).await?))
 }
 
 #[derive(Deserialize)]
@@ -430,9 +450,49 @@ async fn user_password(State(st): St, _admin: Admin, Path(user): Path<String>, J
     Ok(ok())
 }
 
+async fn user(State(st): St, _admin: Admin, Path(user): Path<String>) -> Res {
+    Ok(Json(st.core.json("get-user", &[&user]).await?))
+}
+
+#[derive(Deserialize)]
+struct Limits {
+    sites: Option<u32>,
+    databases: Option<u32>,
+    mailboxes: Option<u32>,
+    disk_mb: Option<u32>,
+}
+
+async fn user_limits(State(st): St, _admin: Admin, Path(user): Path<String>, Json(b): Json<Limits>) -> Res {
+    let args: Vec<String> = [("sites", b.sites), ("dbs", b.databases), ("mailboxes", b.mailboxes), ("disk_mb", b.disk_mb)]
+        .into_iter()
+        .filter_map(|(k, v)| v.map(|v| format!("{k}={v}")))
+        .collect();
+    if args.is_empty() {
+        return Err(ApiError::bad("no limits given"));
+    }
+    let mut all = vec![user.as_str()];
+    all.extend(args.iter().map(String::as_str));
+    st.core.run("set-user-limits", &all, None, SHORT).await?;
+    Ok(Json(st.core.json("get-user", &[&user]).await?))
+}
+
+async fn suspend_user(State(st): St, _admin: Admin, Path(user): Path<String>) -> Res {
+    st.core.run("suspend-user", &[&user], None, SHORT).await?;
+    st.sessions.remove_user(&user, None);
+    Ok(ok())
+}
+
+async fn unsuspend_user(State(st): St, _admin: Admin, Path(user): Path<String>) -> Res {
+    st.core.run("unsuspend-user", &[&user], None, SHORT).await?;
+    Ok(ok())
+}
+
 /// A link that signs a browser in as the user, valid once and for a minute.
 async fn login_token(State(st): St, _admin: Admin, Path(user): Path<String>) -> Res {
-    role_of(&st, &user).await.map_err(|_| ApiError::new(StatusCode::NOT_FOUND, "user not found"))?;
+    match role_of(&st, &user).await {
+        Err(e) if e.status == StatusCode::UNAUTHORIZED => return Err(ApiError::new(StatusCode::NOT_FOUND, "user not found")),
+        r => r?,
+    };
     let token = st.sessions.ticket(&user);
     Ok(Json(json!({ "token": token, "path": format!("/api/sso?token={token}") })))
 }

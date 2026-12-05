@@ -15,7 +15,8 @@
       {
         "ele": "div",
         attrs: {class: "p-8"},
-        "content": "raw:components/account.html"
+        "content": "raw:components/account.html",
+        "script": "raw:components/account.js"
       }
     ]
   }
